@@ -1,4 +1,6 @@
-**Cloud hosting** · Start with [DEPLOY.md](DEPLOY.md) for Vercel or Netlify. The instructions below cover local development.
+**[Open BunLab](https://bunlab-cloud.vercel.app)** · Sign up with your email and verify the six-digit code. Use the full-screen button to expand the classroom.
+
+Vercel builds the Docker container automatically when changes reach `main`. See [DEPLOY.md](DEPLOY.md) for hosting and email settings. The steps below cover local development.
 
 # BunLab Master · PulseWatch
 
