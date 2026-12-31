@@ -1,0 +1,41 @@
+[
+  {
+    "file": "package.json",
+    "notes": [
+      "Name the private root and include the immediate folders under packages as local workspaces."
+    ],
+    "code": "{\"name\":\"bunlab-workspace\",\"private\":true,\"workspaces\":[\"packages/*\"]}"
+  },
+  {
+    "file": "packages/core/package.json",
+    "notes": [
+      "Expose index.ts as the public entry point for version 1.0.0 of @lab/core."
+    ],
+    "code": "{\"name\":\"@lab/core\",\"version\":\"1.0.0\",\"exports\":\"./index.ts\"}"
+  },
+  {
+    "file": "packages/core/index.ts",
+    "notes": [
+      "Export one decision that classifies a reading as slow starting at 200 ms."
+    ],
+    "code": "export const classify = (ms: number) => ms >= 200 ? \"slow\" : \"ok\";"
+  },
+  {
+    "file": "packages/cli/package.json",
+    "notes": [
+      "Declare the CLI package and require the local core workspace instead of an unrelated registry package."
+    ],
+    "code": "{\"name\":\"@lab/cli\",\"version\":\"1.0.0\",\"dependencies\":{\"@lab/core\":\"workspace:*\"}}"
+  },
+  {
+    "file": "packages/cli/cli.test.ts",
+    "notes": [
+      "Import the test helpers.",
+      "Resolve the rule by the public workspace name, rather than a relative path.",
+      "Register the consumer test.",
+      "Check equality at the shared boundary.",
+      "Close the test."
+    ],
+    "code": "import { test, expect } from \"bun:test\";\nimport { classify } from \"@lab/core\";\ntest(\"CLI uses the core rule\", () => {\n  expect(classify(200)).toBe(\"slow\");\n});"
+  }
+]

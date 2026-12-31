@@ -1,0 +1,514 @@
+[
+  {
+    "title": "Why a ready callback still waits",
+    "blocks": [
+      [
+        "Follow one dashboard refresh",
+        "A machine sends a reading. Your API asks a database for its last ten samples. While that request travels, another operator opens the dashboard. How can one JavaScript thread serve both? The runtime starts the input or output operation, often called I/O, and can handle other work while waiting. Once a result is available, the remaining JavaScript needs a turn to run.",
+        "The call stack is the list of active function calls on a thread. If refresh calls read and read calls parse, parse is on top. When parse returns, read continues. Normal synchronous code runs until it returns or throws. The event loop coordinates which ready work gets to run next. A zero-delay timer cannot interrupt a calculation already on the stack.",
+        "An async function starts by running ordinary code. At await, the function can suspend and return control to its caller. Its continuation is scheduled through a promise. Even an already fulfilled promise resumes the waiting code later. Promise reactions are microtasks. In the example here, the runtime finishes the synchronous section, drains the pending microtasks, then runs the timer callback. Do not assume an ordering between unrelated network completions."
+      ],
+      [
+        "Measure the delay a user experiences",
+        "Suppose a timer requests a callback after 10 ms and the same thread spends the next 80 ms computing a report. The callback cannot run during that work. It will be roughly 70 ms late or more. This explains why a health check can time out even when the database is fast. Record timestamps before the heavy operation, after it and inside the callback. The time between scheduling and execution includes waiting.",
+        "For waiting on an API, use asynchronous I/O. For large CPU calculations, measure whether small scheduled batches or a worker help. Repeatedly awaiting resolved promises can keep adding microtasks and delay timers. Yielding via a timer gives the event loop a different opportunity to run other tasks. Test the ordering you depend on rather than exact millisecond values that vary with load."
+      ]
+    ],
+    "name": "Predict the execution order",
+    "intro": "A trace is just a list of labels in the order they were added. Follow the immediate steps first. When the timer fires it resolves a promise, allowing the test to inspect the completed trace.",
+    "file": "loop.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\ntest(\"the timer follows the current stack and promise\", async () => {\n  const trace = [\"start\"];\n  const finished = new Promise<void>(resolve => {\n    setTimeout(() => {\n      trace.push(\"timer\");\n      resolve();\n    }, 0);\n  });\n  Promise.resolve().then(() => trace.push(\"promise\"));\n  trace.push(\"end\");\n  await finished;\n  expect(trace).toEqual([\"start\", \"end\", \"promise\", \"timer\"]);\n});",
+    "notes": [
+      "Load the runner and comparison helpers.",
+      "Register an async test so Bun waits for its completion.",
+      "Record the first synchronous step.",
+      "Create a promise. Its setup function runs immediately and receives a way to mark completion.",
+      "Ask the runtime to schedule this callback for a later turn.",
+      "Record that the timer actually ran.",
+      "Signal that the test can continue after the callback returns.",
+      "Zero requests no extra delay. Existing JavaScript must still finish.",
+      "The promise is pending while the timer waits.",
+      "Queue a microtask on an already fulfilled promise.",
+      "Run the last synchronous step before giving up the stack.",
+      "Suspend the test until the timer calls resolve.",
+      "Compare the whole sequence with the predicted order.",
+      "Finish registering the test."
+    ],
+    "output": "1 pass. The labels are start → end → promise → timer.",
+    "task": "Follow a second microtask",
+    "prompt": "Insert queueMicrotask(() => trace.push(\"extra\")) immediately after the promise line. Predict the result before changing the assertion. Move this new line above the promise and rerun. Explain which labels stayed fixed and why.",
+    "checks": [
+      "The original version passes.",
+      "With extra queued second, the promise label comes before extra.",
+      "Moving extra above the promise reverses only the two microtask labels."
+    ],
+    "hint": "Both microtasks enter the same queue in the order scheduled in this exercise. The end label still runs synchronously. Keep await finished so the assertion cannot race the timer.",
+    "ref": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Execution_model"
+  },
+  {
+    "title": "Why memory keeps growing in a running service",
+    "blocks": [
+      [
+        "Who still holds the data?",
+        "Your monitor collects a sample once per second. At the end of a day that is 86,400 samples per device. If the screen shows only the latest 60, retaining every object in a global array can cost far more memory than the display needs. First decide whether you need recent values, long-term history or both. A bounded live window and a separate durable archive serve different purposes.",
+        "Think of a reference as a way to reach an object. If two arrays contain the same object, deleting it from one still leaves the other route. The garbage collector can reclaim objects that are no longer reachable from active roots, such as live variables, pending callbacks or global objects. It decides when to do that. Setting one variable to null cannot clear references held elsewhere.",
+        "A closure is a function that remembers variables from its surrounding scope. A listener that remembers a whole report can keep that report reachable as long as the listener is registered. Remove listeners when a dashboard closes, cancel obsolete timers and evict cache entries. Close files and database connections explicitly. Garbage collection alone does not provide timely resource cleanup."
+      ],
+      [
+        "Design a fixed-size history",
+        "Removing the first item of a growing array can require moving other entries. A circular buffer keeps a fixed number of slots. Write into the next slot, advance an index and wrap back to zero when you reach the end. The remainder operator % gives the wrap. With three slots, the successive write indexes are 0, 1, 2, 0, 1. Once full, the next write replaces the oldest value.",
+        "A memory graph rising during one busy minute does not prove a leak. Repeat the same work and idle cycle several times. Compare retained object counts, array lengths and the baseline after activity settles. Resident memory also includes runtime and native allocations. A fixed number of slots only bounds the count. A single huge object can still use significant memory. In the lab each slot holds a small number."
+      ]
+    ],
+    "name": "Build a three-reading history",
+    "intro": "The next write position also identifies the oldest element once all slots are full. The values stored in physical order can therefore differ from the order a user should see.",
+    "file": "history.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nfunction recent(values: number[], capacity: number) {\n  if (!Number.isInteger(capacity) || capacity < 1) throw new Error(\"Bad capacity\");\n  const slots: number[] = [];\n  let next = 0;\n  for (const value of values) {\n    slots[next] = value;\n    next = (next + 1) % capacity;\n  }\n  if (slots.length < capacity) return slots;\n  return [...slots.slice(next), ...slots.slice(0, next)];\n}\ntest(\"keeps the latest three in time order\", () => {\n  expect(recent([10,20,30,40,50], 3)).toEqual([30,40,50]);\n  expect(recent([10], 3)).toEqual([10]);\n  expect(() => recent([], 0)).toThrow(\"Bad capacity\");\n});",
+    "notes": [
+      "Load the testing functions.",
+      "Accept a stream represented by a list and an upper limit for retained readings.",
+      "Reject invalid sizes before taking a remainder or writing a slot.",
+      "Start with no occupied positions.",
+      "Choose the first position for the first reading.",
+      "Process the supplied numbers one by one.",
+      "Store a value, replacing the oldest one if the buffer is full.",
+      "Advance one position and wrap to zero after the last slot.",
+      "All readings have been processed.",
+      "Before the first wrap the values are already in time order.",
+      "Reassemble the full buffer from oldest to newest without changing the original slots.",
+      "End the helper. Returning a snapshot temporarily uses memory proportional to the capacity.",
+      "Name the memory limit and ordering requirement.",
+      "Check that two old readings were replaced and the output was rotated correctly.",
+      "Verify a partly filled buffer has no blank entries.",
+      "Confirm that zero capacity is rejected.",
+      "Finish the case."
+    ],
+    "output": "1 pass. The physical slots are [40,50,30] and the ordered result is [30,40,50].",
+    "task": "Prove the retention limit",
+    "prompt": "Add checks for an empty input, capacity one and ten thousand sequential readings starting at zero. Keep the last four. Explain why the input array still occupies memory in this exercise and how a real collector could avoid retaining it.",
+    "checks": [
+      "An empty stream yields an empty list.",
+      "A one-slot window keeps only the last value.",
+      "The large case returns 9996, 9997, 9998 and 9999."
+    ],
+    "hint": "Generate the input with Array.from({length:10000}, (_, i) => i). A live collector would call the write step as each reading arrives. Here the input list itself is still held by the caller. Only the extra working history is bounded.",
+    "ref": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Memory_management"
+  },
+  {
+    "title": "Choose a process or a worker thread",
+    "blocks": [
+      [
+        "Why a busy calculation freezes the interface",
+        "The operating system treats a running program as a process. A process owns an address space and resources such as open files. A thread is a path of execution inside a process. Threads can share process resources. JavaScript workers normally have their own JavaScript execution contexts and object heaps. A plain object in your main script is not automatically visible to a worker.",
+        "Suppose your CLI needs to compute statistics for a large sensor log while keeping the terminal responsive. A worker can perform the calculation on another thread. A separate child process can instead launch an independent tool with its own operating-system process ID, exit status and output streams. Choose a process for an existing command or stronger separation of failures. Choose a worker for CPU work that fits your JavaScript program and benefits from a separate execution thread.",
+        "Creating either has a cost. Starting a worker per tiny addition is likely slower than adding the numbers directly. A reusable pool limits how many workers run at once. A queue needs a size limit too. If the pool is full, decide whether callers should wait, receive a busy response or drop obsolete reports."
+      ],
+      [
+        "Treat messages as a contract",
+        "The main thread sends a request with an ID and measurements. The worker replies with the same ID and a result. A request ID lets the caller match replies even if the second job finishes first. Ordinary messages can copy structured data. Large messages can cost more to move than to calculate. Transferable buffers can move ownership when appropriate. Shared memory requires explicit coordination, so begin with messages.",
+        "Think through failures. If a worker throws or never replies, the caller needs a deadline, an error path and cleanup. A timeout can stop waiting without stopping the task itself. Our example explicitly terminates the worker. Real pools also track pending jobs so an unexpected exit rejects or safely retries each affected request."
+      ]
+    ],
+    "name": "Send readings to a real worker",
+    "intro": "The lab puts a short JavaScript worker program in a Blob, an in-memory container for source text. A temporary URL lets Bun start that program without a second file. Only the fixed sample source becomes code. The readings travel as data.",
+    "file": "worker.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nconst source = `\nself.onmessage = event => {\n  const { id, values } = event.data;\n  const total = values.reduce((sum, n) => sum + n, 0);\n  self.postMessage({ id, total });\n};\n`;\ntest(\"worker replies to the right job\", async () => {\n  const url = URL.createObjectURL(new Blob([source], {type:\"text/javascript\"}));\n  const worker = new Worker(url);\n  try {\n    const reply = await new Promise<unknown>((resolve, reject) => {\n      const timer = setTimeout(() => reject(new Error(\"No reply\")), 2000);\n      worker.onmessage = e => { clearTimeout(timer); resolve(e.data); };\n      worker.onerror = () => { clearTimeout(timer); reject(new Error(\"Worker failed\")); };\n      worker.postMessage({id:\"shift-A\", values:[10,20,30]});\n    });\n    expect(reply).toEqual({id:\"shift-A\", total:60});\n  } finally {\n    worker.terminate();\n    URL.revokeObjectURL(url);\n  }\n});",
+    "notes": [
+      "Load the test runner and matcher.",
+      "Begin the text of the worker program.",
+      "Inside the worker, handle one incoming message.",
+      "Extract the request identifier and list.",
+      "Start at zero and add each number to a running sum.",
+      "Reply to the parent with the same job identifier.",
+      "Finish the message handler in the worker.",
+      "End the source text. The parent does not run it on its own thread.",
+      "Register an asynchronous test for the whole exchange.",
+      "Make a temporary URL for the worker source.",
+      "Start a separate worker execution context.",
+      "Ensure the worker is released after the check.",
+      "Wait for a successful reply or a reported failure.",
+      "Bound the wait so a missing reply is visible.",
+      "Cancel the deadline and deliver the worker’s response.",
+      "Turn a worker error into a failed test.",
+      "Dispatch the sample only after response handlers are ready.",
+      "Resume when the promise settles.",
+      "Check the identity as well as the arithmetic.",
+      "Run cleanup whether the comparison passed or failed.",
+      "Stop the helper thread when the exercise ends.",
+      "Release the temporary source URL.",
+      "Finish cleanup.",
+      "End the test."
+    ],
+    "output": "1 pass. The worker returns the ID shift-A and total 60.",
+    "task": "Add an average without dividing by zero",
+    "prompt": "Return a mean field alongside total. Try three readings, one zero and an empty list. For an empty list return null as the mean. Preserve the job ID in every result.",
+    "checks": [
+      "The original three readings have a mean of 20.",
+      "A single zero gives mean 0.",
+      "An empty input returns total 0 and mean null."
+    ],
+    "hint": "Use values.length ? total / values.length : null inside the worker. Update the expected object as well. Do not send a second job through an already resolved promise. Give each job its own reply handling or create independent test cases.",
+    "ref": "https://bun.sh/docs/runtime/workers"
+  },
+  {
+    "title": "Run more than one job without losing control",
+    "blocks": [
+      [
+        "Waiting time and working time",
+        "A sensor request spends most of its time waiting for the network. If you wait for sensor A before asking B, both delays add together. Concurrency means several tasks are in progress during overlapping periods. Parallelism means two operations actually execute at the same instant using different execution resources. A single JavaScript thread can coordinate many outstanding network requests.",
+        "Suppose four independent jobs take 100, 10, 10 and 10 milliseconds. Sequential execution takes about 130 ms. Starting jobs in batches of two takes about 110 ms because each batch waits for its slowest task. A queue with two active slots can finish in about 100 ms. The second slot processes three small jobs while the first handles the long one. These are idealized calculations without scheduling overhead.",
+        "Promise.all waits for all successes and preserves input order in its returned array. A rejection makes the combined promise reject early. Work already started can continue. Promise.allSettled lets you inspect successes and failures separately. Neither function sets a concurrency limit when you have already started all operations by mapping the whole input."
+      ],
+      [
+        "Protect shared state across await",
+        "Two requests read a stock count of five. Both wait for an outside service and then store six. The intended final count was seven. This is a lost update. An await creates a point where another task can change information your code previously read. A single JavaScript thread cannot prevent that logical race by itself.",
+        "Our local dispatcher claims the next index before waiting. No other callback on that thread can interrupt the synchronous claim. This reasoning applies inside one execution context. Across several app replicas, use an atomic operation in shared storage or a suitable transaction. Keep a cap on in-flight requests, monitor queue length and give external calls deadlines."
+      ]
+    ],
+    "name": "Implement a two-slot dispatcher",
+    "intro": "The following workers are asynchronous functions sharing a single JavaScript thread. They overlap simulated waits. Contrast them with the separate Worker thread in the previous chapter. Each slot takes the next unclaimed item as soon as it becomes free.",
+    "file": "queue.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\ntest(\"two jobs at most and results in input order\", async () => {\n  const delays = [30, 5, 5, 5];\n  const results: number[] = [];\n  let next = 0, active = 0, peak = 0;\n  async function slot() {\n    while (next < delays.length) {\n      const index = next++;\n      active++;\n      peak = Math.max(peak, active);\n      try {\n        await Bun.sleep(delays[index]);\n        results[index] = index + 1;\n      } finally { active--; }\n    }\n  }\n  await Promise.all([slot(), slot()]);\n  expect(peak).toBe(2);\n  expect(results).toEqual([1,2,3,4]);\n});",
+    "notes": [
+      "Load the assertion tools.",
+      "Test a concurrency limit and an output contract together.",
+      "Assign one long wait and three short waits to four jobs.",
+      "Reserve a list whose positions correspond to input positions.",
+      "Track the next job, current activity and the highest activity observed.",
+      "Define one reusable asynchronous consumer.",
+      "Keep taking work while unclaimed jobs exist.",
+      "Take the current index and immediately advance it before any await.",
+      "Mark this job as in progress.",
+      "Keep the highest simultaneous count reached.",
+      "Ensure the active count is repaired if the job throws.",
+      "Simulate an independent wait. Another slot can now run.",
+      "Store a job identifier at the original position even if another job finished first.",
+      "Free the slot after success or failure.",
+      "A free slot immediately checks whether another job is waiting.",
+      "Complete the consumer definition.",
+      "Start two consumers and wait for both on the success path.",
+      "Confirm that two waits overlapped and no third job started concurrently.",
+      "Verify that completion order did not scramble the returned list.",
+      "End the test."
+    ],
+    "output": "1 pass. Four jobs finish with a measured peak of 2. The test avoids relying on an exact clock duration.",
+    "task": "Change capacity and survive one failed reading",
+    "prompt": "Use one slot, then three. Record the observed peak. Add a simulated failure for index 1 and return an unknown marker for only that position while allowing the other jobs to finish.",
+    "checks": [
+      "One consumer produces peak 1 and three consumers produce peak 3.",
+      "One failed job leaves its own result unknown.",
+      "The final active count is zero."
+    ],
+    "hint": "Create slots using Array.from({length:3}, () => slot()). Add a catch inside the loop and widen the result type to accept the string unknown. Leave the decrement inside finally. Record failed jobs separately if the caller needs the reason.",
+    "ref": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all"
+  },
+  {
+    "title": "Replace dependencies without rewriting logic",
+    "blocks": [
+      [
+        "Make hidden inputs visible",
+        "An expiry check looks like arithmetic, but it also needs the current time. A function that calls Date.now internally has a hidden input. A test that sleeps thirty seconds to cross an expiry boundary will be slow and may miss the exact millisecond. Passing in a function that returns time makes that input visible and controllable.",
+        "A dependency is a capability your code needs, such as a clock, file reader or message sender. Dependency injection means the caller supplies that capability. A small program can do this with one function argument. A larger service can group related functions in an object. You do not need a special framework to start.",
+        "Imagine a monitoring service that sends a warning only when a reading is stale. The calculation should be testable without sending a real notification. Supply a fake clock and a function that records messages locally. The same policy can later receive a production clock and an actual sender at the application entry point."
+      ],
+      [
+        "Control lifetime and units",
+        "The place where you assemble real dependencies is sometimes called the composition root. In a CLI it may be the main function. Share a long-lived database pool when appropriate, but keep a user’s identity and request data scoped to that request. A shared mutable session can cause one request to use another person’s context.",
+        "A callable clock such as Date.now reads the time whenever it is invoked. Date.now() evaluates immediately and gives one number. These are different contracts. Keep all timestamps in the same unit and reference system. An elapsed timer such as performance.now is useful for measuring durations but cannot be subtracted directly from a stored Unix timestamp."
+      ]
+    ],
+    "name": "Test thirty seconds instantly",
+    "intro": "The supplied clock closes over a local variable. Changing that value moves simulated time without a real delay. The sender pushes into a private array, so the test sends nothing outside the program.",
+    "file": "clock.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\ntype Tools = { nowMs: () => number; send: (text: string) => void };\nfunction check(savedMs: number, tools: Tools) {\n  const age = tools.nowMs() - savedMs;\n  if (age >= 30_000) tools.send(\"Stale reading\");\n}\ntest(\"the first warning starts at thirty seconds\", () => {\n  let now = 30_999;\n  const messages: string[] = [];\n  const tools: Tools = {nowMs: () => now, send: text => { messages.push(text); }};\n  check(1000, tools);\n  expect(messages).toEqual([]);\n  now = 31_000;\n  check(1000, tools);\n  expect(messages).toEqual([\"Stale reading\"]);\n});",
+    "notes": [
+      "Bring in the runner and assertion helper.",
+      "Describe only the two capabilities this policy needs.",
+      "Accept the saved timestamp and the supplied implementations.",
+      "Read the clock at the moment of checking and calculate elapsed milliseconds.",
+      "At exactly thirty seconds or later ask the supplied sender to record a warning.",
+      "End the policy. Nothing here selects a specific messaging service.",
+      "Register a deterministic boundary test.",
+      "Begin one millisecond before a sample at 1000 would expire.",
+      "Keep observed messages local to this test.",
+      "Supply a clock that reads the current variable and a sender that appends text.",
+      "Evaluate a sample aged 29,999 milliseconds.",
+      "Verify the monitor did not warn too early.",
+      "Move simulated time forward one millisecond.",
+      "Reuse the same policy and dependencies at the exact boundary.",
+      "Verify the observable warning without waiting or contacting an external system.",
+      "End the test and release the local fixture."
+    ],
+    "output": "1 pass. The first call emits nothing. The second records one warning at 30,000 ms.",
+    "task": "Prevent repeated alerts for the same outage",
+    "prompt": "The sample warns every time it sees stale data. Create a monitor factory with a private warned flag. Call it twice with stale data, once with fresh data, then with a new stale reading. Create a second independent monitor.",
+    "checks": [
+      "The first stale period emits one message.",
+      "Fresh data resets the flag so a later outage emits another.",
+      "Two independent monitors do not share the flag."
+    ],
+    "hint": "Return a function from createMonitor(tools) and keep let warned = false inside the factory. Send only when stale and not yet warned. Set warned to the current stale state after handling the event. Keep one monitor per independent stream.",
+    "ref": "https://www.typescriptlang.org/docs/handbook/2/functions.html"
+  },
+  {
+    "title": "Choose a pattern for a real change",
+    "blocks": [
+      [
+        "Start with the reason code keeps changing",
+        "A design pattern is a familiar arrangement of code that solves a recurring problem. Suppose a new sensor reports delays in seconds, the billing API has a different warning limit and the dashboard wants a notification after a warning. These are three separate changes. Mixing all three into one long conditional makes a unit conversion bug look like a policy failure.",
+        "An adapter translates a provider’s format into the form your application already understands. Convert seconds into milliseconds at the boundary, give the result an explicit name and validate it. A strategy is a replaceable rule with a consistent calling convention. A fast API and a background batch can each supply a different threshold rule while the rest of the program stays the same.",
+        "An observer is a function interested in an event. A publisher announces something that happened. Registered observers respond without the publisher having to know each destination. A subscription should usually offer a way to unsubscribe. Otherwise a closed dashboard might continue receiving updates and retaining memory. In this lab an array of listeners is supplied for one call, so nothing stays registered."
+      ],
+      [
+        "Think about a failed observer",
+        "Imagine the monitor saves a reading successfully and a dashboard listener then throws. Should the caller retry the entire operation? That could save a duplicate or send a second notification. Decide which side effects are essential and record failures separately. A simple synchronous listener loop can stop on the first failure. Reliable delivery can require a durable queue and deduplication.",
+        "A factory chooses or constructs an implementation. A strategy performs a selected algorithm. An adapter translates an interface. These roles can be simple functions. If one fixed rule is used in one place, begin with that function. Introduce a pattern when it makes a specific change easier to test or isolates a known difference."
+      ]
+    ],
+    "name": "Adapt, decide and notify",
+    "intro": "A reading of 0.3 seconds becomes 300 milliseconds. Use the same normalized value with two policies. Only the API policy triggers a warning. The listener stores the alert locally.",
+    "file": "patterns.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\ntype Policy = (ms: number) => boolean;\nconst api: Policy = ms => ms >= 200;\nconst batch: Policy = ms => ms >= 1000;\nfunction inspect(seconds: number, policy: Policy, listeners: Array<(ms: number) => void>) {\n  if (!Number.isFinite(seconds) || seconds < 0) throw new Error(\"Bad reading\");\n  const ms = seconds * 1000;\n  if (!policy(ms)) return;\n  for (const notify of listeners) notify(ms);\n}\ntest(\"one reading follows two different policies\", () => {\n  const events: number[] = [];\n  const record = (ms: number) => { events.push(ms); };\n  inspect(0.3, api, [record]);\n  inspect(0.3, batch, [record]);\n  expect(events).toEqual([300]);\n});",
+    "notes": [
+      "Load the testing helpers.",
+      "Give every strategy the same input and return type.",
+      "Warn at 200 milliseconds for interactive requests.",
+      "Permit more time for background jobs.",
+      "Accept a value, one decision function and interested observers.",
+      "Reject invalid samples before comparing values.",
+      "Adapt the external seconds into the internal unit.",
+      "Let the chosen strategy decide. Finish early if no alert is required.",
+      "Pass the normalized value to each listener in order.",
+      "Finish processing this reading.",
+      "Verify that rule selection matters while unit conversion stays fixed.",
+      "Capture observations for this test only.",
+      "Define a listener that records a warning.",
+      "Convert to 300 ms and trigger the API listener.",
+      "Convert to the same 300 ms but stay below the batch threshold.",
+      "Check there was exactly one warning with the correct units.",
+      "Finish the strategy and observer test."
+    ],
+    "output": "1 pass. The two decisions produce a single event of 300 ms.",
+    "task": "Add a third strategy and two observers",
+    "prompt": "Create a policy that warns at 500 ms. Supply two independent listeners, one for alert history and one for a dashboard count. Test 0.499 and 0.5 seconds. Then make the first observer throw and inspect what the second one receives.",
+    "checks": [
+      "The lower sample triggers neither observer.",
+      "Exactly 0.5 seconds triggers both once.",
+      "You can explain why an uncaught first-listener error prevents the next callback."
+    ],
+    "hint": "Give each observer separate state. Run the deliberate error inside expect(() => inspect(...)).toThrow(). If both observers must always be attempted, isolate each call with its own error handling and record any failure instead of ignoring it.",
+    "ref": "https://developer.mozilla.org/en-US/docs/Web/API/EventTarget"
+  },
+  {
+    "title": "Separate a business rule from its delivery channel",
+    "blocks": [
+      [
+        "Trace a reading through four responsibilities",
+        "Your CLI accepts a string such as 240. A web endpoint receives JSON with a numeric field. A scheduled task reads a stored measurement. They all need the same warning decision. If each interface rewrites the comparison, a change at exactly 200 can make the interfaces disagree. Put that comparison in one independent function.",
+        "The domain contains decisions about the subject, such as the warning threshold. A use case coordinates a goal such as recording a validated reading. An adapter translates between an outside system and the application. Infrastructure supplies concrete details such as HTTP, a database driver or file access. These are roles. In a small script all four can be a few functions in one file.",
+        "Follow two different directions. At runtime the use case asks a store to save data. In source code the use case knows only a small save function type. The database implementation is supplied from outside. This is dependency inversion. It allows the rule to survive a switch from MongoDB to PostgreSQL without importing either driver."
+      ],
+      [
+        "Preserve the difference between a decision and an outcome",
+        "A 240 ms request can be slow even if the database is unavailable. A failed save must not turn it into a healthy reading or a false success. Return two pieces of information so the caller knows what happened. A web adapter can return an unavailable status while a CLI can set a nonzero exit code. The policy stays independent of those display decisions.",
+        "Decide where validation belongs. A text adapter should reject blank input before Number turns it into zero. The domain should also reject impossible numeric values so a new caller cannot bypass the invariant. An invariant is a condition that must remain true for all accepted cases. Check the rule independently, then the orchestration with a fake store, then a real database boundary separately."
+      ]
+    ],
+    "name": "Keep the rule when storage fails",
+    "intro": "The program classifies first, then attempts to save. Its failure path keeps the classification. A small in-memory function replaces storage so you can verify the decision without configuring a database.",
+    "file": "layers.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\ntype State = \"ok\" | \"slow\";\ntype Save = (ms: number, state: State) => Promise<void>;\nfunction classify(ms: number): State {\n  if (!Number.isFinite(ms) || ms < 0) throw new Error(\"Invalid reading\");\n  return ms >= 200 ? \"slow\" : \"ok\";\n}\nasync function record(ms: number, save: Save) {\n  const state = classify(ms);\n  try {\n    await save(ms, state);\n    return {state, saved:true};\n  } catch { return {state, saved:false}; }\n}\ntest(\"a storage failure preserves the warning\", async () => {\n  const offline: Save = async () => { throw new Error(\"Unavailable\"); };\n  expect(await record(240, offline)).toEqual({state:\"slow\", saved:false});\n});\ntest(\"the same rule accepts a working store\", async () => {\n  expect(await record(100, async () => {})).toEqual({state:\"ok\", saved:true});\n});",
+    "notes": [
+      "Load Bun’s runner and matchers.",
+      "Limit classifications to the two states defined by this rule.",
+      "Specify the storage operation without naming any database technology.",
+      "Define an independent business rule.",
+      "Enforce valid measurements regardless of which adapter calls this function.",
+      "Compute the decision using one shared threshold.",
+      "End the domain logic.",
+      "Supply the storage operation when the use case runs.",
+      "Decide before entering storage error handling so invalid input is not mistaken for a database failure.",
+      "Start the persistence step.",
+      "Wait for confirmation from the supplied store.",
+      "Report success only after the save resolves.",
+      "Preserve the decision on rejection. Real applications should also record a safe diagnostic.",
+      "End orchestration.",
+      "Exercise a valid measurement with unavailable storage.",
+      "Supply a store that reliably fails without touching an external service.",
+      "Verify the measurement decision and storage result independently.",
+      "End the failure case.",
+      "Check the normal operation separately.",
+      "An immediately successful fake simulates an acknowledged write.",
+      "Complete the successful example."
+    ],
+    "output": "2 passes. The failing store returns slow with saved false. The working store returns ok with saved true.",
+    "task": "Add a CLI adapter",
+    "prompt": "Write a function that receives text and a Save function. Reject blank input, convert a valid numeric string and call record. Make a fake store that captures its arguments. Verify both zero and the exact warning boundary.",
+    "checks": [
+      "Blank or negative input never reaches storage.",
+      "The string 0 saves a numeric zero with state ok.",
+      "The string 200 saves the number 200 with state slow."
+    ],
+    "hint": "Begin the adapter with a trim check, then call record(Number(raw), save). Use a local array to record [ms,state] pairs. Test rejected promises with an awaited rejection matcher or explicit catch. Keep all console formatting outside classify.",
+    "ref": "https://www.typescriptlang.org/docs/handbook/2/objects.html"
+  },
+  {
+    "title": "Follow a change across a monorepo",
+    "blocks": [
+      [
+        "One repository can contain many packages",
+        "A repository is the version history and files managed together. A package is a unit of code with its own manifest and public entry points. A workspace is a package recognized by the root package manager configuration. A monorepo holds several projects in the same repository. They may share a lockfile and development tools even when they ship separately.",
+        "Imagine a core package exporting a timing rule. A CLI prints its decision. A web package chooses a badge colour. The CLI and web packages depend on core. If core changes a returned label, both consumers deserve a check even if neither consumer file changed. If only an isolated documentation page changes, rebuilding every executable may be unnecessary. Follow the dependency edges before choosing the scope.",
+        "An import such as @lab/core is part of the consumer contract. A workspace dependency can point to a local package by name. Its manifest declares the public entry file. Importing an internal file through several parent directories can bypass that contract and make a reorganization unnecessarily risky."
+      ],
+      [
+        "Why tests run from one folder but fail from another",
+        "A command launched from the repository root may load different scripts, configuration and relative paths than a command launched inside packages/cli. A message about a nonexistent test root can be caused by an intentional project setting. Inspect the current directory, the root and package manifests, the local bunfig.toml files and the test location. A discovery failure happens before your assertions run.",
+        "Use a sequence of checks. Run the narrow affected test first. Then run related consumer tests and type checks. Finally build the actual deliverable and smoke-test the relevant user-facing behaviour. A passing source test cannot prove the right assets were included in a binary. Record the branch and revision with the commands so a teammate can reproduce your result."
+      ]
+    ],
+    "name": "Find every affected package",
+    "intro": "This lab models the dependency graph using a small map. Each key is a package and its list contains the packages it imports. Starting with one changed package, repeatedly add consumers until no more are discovered. Use the additional workspace exercise to install and run real local packages.",
+    "file": "impact.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nconst deps: Record<string, string[]> = {\n  core: [], cli: [\"core\"], web: [\"core\"], bundle: [\"cli\"], docs: []\n};\nfunction affected(changed: string) {\n  const seen = new Set([changed]);\n  const queue = [changed];\n  while (queue.length) {\n    const current = queue.shift()!;\n    for (const [name, imports] of Object.entries(deps)) {\n      if (!seen.has(name) && imports.includes(current)) {\n        seen.add(name);\n        queue.push(name);\n      }\n    }\n  }\n  return [...seen].sort();\n}\ntest(\"a core change also reaches the bundle\", () => {\n  expect(affected(\"core\")).toEqual([\"bundle\",\"cli\",\"core\",\"web\"]);\n  expect(affected(\"web\")).toEqual([\"web\"]);\n});",
+    "notes": [
+      "Load the runner and comparison functions.",
+      "Define a map from each package to the local packages it directly imports.",
+      "The bundle uses the CLI, which depends on core. Documentation stands alone in this model.",
+      "End the dependency graph.",
+      "Start the analysis with one known package name.",
+      "Mark the first package and ensure each name is added only once.",
+      "Keep names whose consumers have not yet been checked.",
+      "Continue until all pending packages have been examined.",
+      "Take the oldest pending name. The loop condition ensures one is available.",
+      "Check each package for a direct dependency on the current name.",
+      "Add only consumers that have not already been visited.",
+      "Mark the consumer immediately to avoid repeated visits through different paths.",
+      "Schedule another pass to find that consumer’s own downstream users.",
+      "End the newly discovered consumer branch.",
+      "Finish scanning direct consumers.",
+      "Nothing remains to inspect when the queue empties.",
+      "Convert the set to an array in a predictable order.",
+      "End the graph traversal.",
+      "Verify a change that travels through more than one import.",
+      "The unrelated docs package should not appear.",
+      "A web-only change does not travel backward into its dependencies.",
+      "Finish both impact checks."
+    ],
+    "output": "1 pass. A core change reaches four packages including core itself, while a web-only change reaches one.",
+    "task": "Add a shared UI package",
+    "prompt": "Add ui with a dependency on core and make web depend on ui. Keep the original dependency on core as well. Add a test for a change to ui and update the expected list for core. Run the mini workspace below as a separate exercise.",
+    "checks": [
+      "A ui change selects ui and web only.",
+      "A core change includes ui and lists web once despite two paths.",
+      "The single-package test in the sample workspace passes."
+    ],
+    "hint": "Add ui: [\"core\"] and set web to [\"core\",\"ui\"]. Since seen is updated before enqueueing, a second path will not duplicate web. For large graphs, a precomputed reverse index can avoid rescanning every package for each change.",
+    "ref": "https://bun.sh/docs/pm/workspaces"
+  },
+  {
+    "title": "Read an Effect program from its types",
+    "blocks": [
+      [
+        "A description of work and a way to run it",
+        "A function that reads a file can fail because the file is missing. Another function might need a database service. In a large TypeScript project it is helpful to see success, expected failure and required services in the type. Effect is a library for describing these computations and composing them before running them.",
+        "Read Effect.Effect<A, E, R> as three questions. What value arrives on success? Which expected failures can be handled? Which services must still be supplied? In Effect v3 the first slot is success, the second error and the third remaining requirements. An error type of never declares no expected failures. A requirement of never means the effect needs no further services. A defect or interruption can still prevent successful completion.",
+        "An ordinary Promise executor starts when the promise is constructed. Effect.sync can defer a callback until the runtime executes it. The expression passed into Effect.succeed has already been evaluated by JavaScript, so Effect.succeed(doWork()) cannot defer doWork. Use a suitable deferred constructor for work that should start later."
+      ],
+      [
+        "Compose steps and decide where to recover",
+        "Use map when a successful value can be changed by an ordinary function, such as turning a label into uppercase. Use flatMap when the next operation returns another Effect, such as a check that can fail. The next operation receives the successful value. An expected failure skips later success-only steps until a recovery operation handles it.",
+        "Use a specific error type so callers can choose what to do. A missing measurement might display unknown while a storage outage deserves a retry. catchAll handles expected failures at that point in the pipeline. It does not turn every programming defect into a safe result. Run the completed description at the application boundary. If a project already provides a runtime with services, follow that project’s established entry points."
+      ]
+    ],
+    "name": "Validate a reading with Effect v3",
+    "intro": "This lab uses the effect package, version 3. Its reader counts actual executions. Observe the count before and after running the same description twice. No external services are needed after the package is installed.",
+    "file": "effects.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nimport { Effect } from \"effect\";\nfunction validate(ms: number): Effect.Effect<number, \"Invalid\", never> {\n  if (!Number.isFinite(ms) || ms < 0) return Effect.fail(\"Invalid\" as const);\n  return Effect.succeed(ms);\n}\ntest(\"the work is deferred until it runs\", async () => {\n  let calls = 0;\n  const read = Effect.sync(() => { calls++; return 220; });\n  const valid = Effect.flatMap(read, validate);\n  const label = Effect.map(valid, ms => ms >= 200 ? \"slow\" : \"ok\");\n  expect(calls).toBe(0);\n  expect(await Effect.runPromise(label)).toBe(\"slow\");\n  await Effect.runPromise(label);\n  expect(calls).toBe(2);\n});\ntest(\"invalid input has an explicit fallback\", async () => {\n  const safe = Effect.catchAll(validate(-1), () => Effect.succeed(\"unknown\"));\n  expect(await Effect.runPromise(safe)).toBe(\"unknown\");\n});",
+    "notes": [
+      "Import the test and comparison tools.",
+      "Load the Effect v3 API installed in this lab folder.",
+      "Declare a numeric success, a single expected failure and no required services.",
+      "Describe a typed failure when the reading is impossible.",
+      "Describe a valid number as a success.",
+      "End the validation function.",
+      "Register an asynchronous check for execution and composition.",
+      "Count how often the reader actually runs.",
+      "Defer the counter increment and reading until the description is executed.",
+      "After reading, run the effect returned by the validation function.",
+      "Turn a successful number into a plain label.",
+      "Building the pipeline should not yet call the reader.",
+      "Execute the description once and check the decision.",
+      "Execute the same description a second time.",
+      "This uncached effect runs fresh work on each execution.",
+      "Finish checking deferred execution.",
+      "Exercise the expected error channel.",
+      "Recover from the known validation error with a fallback effect.",
+      "Run the recovered program and verify the fallback.",
+      "Finish the invalid input case."
+    ],
+    "output": "2 passes. The reader count changes from 0 to 2. The invalid example returns unknown.",
+    "task": "Distinguish missing from invalid readings",
+    "prompt": "Expand validate to accept number or null. Add a Missing error for null. Return no sample for Missing and invalid sample for Invalid. Keep the 200 ms decision for successful readings. Add tests for null, negative, zero and exactly 200.",
+    "checks": [
+      "The two error cases produce different messages.",
+      "Zero returns ok and 200 returns slow.",
+      "A failed validation never reaches the success-only label function."
+    ],
+    "hint": "Widen the second type parameter to \"Invalid\" | \"Missing\". Check null before doing arithmetic. Use Effect.map on a successful value first, then Effect.catchAll to choose an effect based on the error string. Record a local counter inside the mapping callback to check whether it ran.",
+    "ref": "https://effect.website/docs/v3/getting-started/the-effect-type/"
+  },
+  {
+    "title": "Design a monitoring system that survives a busy hour",
+    "blocks": [
+      [
+        "Translate the goal into numbers",
+        "A factory has 600 services. Each sends one reading every ten seconds. An operator needs the latest state within 15 seconds and a daily history. Start with the unit of work. At an average of 60 readings per second this is 5,184,000 readings per day. With 200 bytes per reading the raw payload is about 1.04 decimal GB per day. Database indexes, metadata, backups and replicas will increase storage.",
+        "Average load hides bursts. If every timer starts at the same moment, 600 requests can arrive together. Spread periodic work where possible and test bursts deliberately. A queue absorbs a temporary mismatch between incoming work and processing. If the long-term intake exceeds the write rate, the backlog will grow until something rejects or drops work. A larger queue only buys time.",
+        "Break the service into responsibilities. A collector validates each event and its source. Durable storage protects accepted data across a restart. A writer groups suitable writes. A read API supplies current state to dashboards. Alert delivery needs its own retry and duplicate policy. Start with a simple service and one database when that satisfies the requirements. Add a queue when measured bursts or failure handling justify it."
+      ],
+      [
+        "Budget time, failure and recovery",
+        "With ten seconds between measurements, a change immediately after one reading can take nearly ten seconds to be observed. A 15-second freshness target then leaves about five seconds for network, queue, write and display delays. Track the original measurement time and the time the dashboard displayed it. A fast HTTP acknowledgment alone cannot prove freshness.",
+        "If the writer accepts 40 per second and 60 arrive, a 6,000-item empty queue fills in 300 seconds. When capacity rises to 100 per second, the net drain is 40. A full queue takes 150 seconds to empty while new events keep arriving. Use unique event IDs so retries can be recognized. Define whether overload rejects new readings, spills to durable storage or replaces stale gauges. Never silently discard an audit event after promising durable acceptance."
+      ]
+    ],
+    "name": "Model overload and recovery",
+    "intro": "This small model uses one-second steps and allows a writer to process arrivals during each step before capping the remaining backlog. Real systems can have shorter bursts, variable processing times and persistence costs. Use the model to reason about capacity before load testing.",
+    "file": "capacity.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nfunction simulate(seconds: number, incoming: number, rate: number, start = 0) {\n  const capacity = 6000;\n  let waiting = start, rejected = 0, written = 0;\n  for (let tick = 0; tick < seconds; tick++) {\n    const demand = waiting + incoming;\n    const completed = Math.min(demand, rate);\n    written += completed;\n    const left = demand - completed;\n    rejected += Math.max(0, left - capacity);\n    waiting = Math.min(left, capacity);\n  }\n  return {waiting, rejected, written};\n}\ntest(\"a slow writer eventually fills the queue\", () => {\n  expect(simulate(300,60,40)).toEqual({waiting:6000,rejected:0,written:12000});\n  expect(simulate(301,60,40).rejected).toBe(20);\n});\ntest(\"spare capacity clears a full queue\", () => {\n  expect(simulate(150,60,100,6000).waiting).toBe(0);\n});",
+    "notes": [
+      "Import the test tools.",
+      "Supply whole seconds, arrivals and processing capacity per second, plus an initial queue depth.",
+      "Keep the waiting queue bounded at six thousand entries.",
+      "Track pending work separately from rejected and completed events.",
+      "Model one second on every pass.",
+      "Add the new readings to the unsettled backlog.",
+      "A writer cannot finish more than it can handle or more than is available.",
+      "Count all work successfully processed so far.",
+      "Compute remaining work before applying the buffer limit.",
+      "Count only excess entries that cannot fit.",
+      "Keep at most the available queue capacity.",
+      "End the simulation after the selected number of seconds.",
+      "Return all three outcomes so no event disappears from the accounting.",
+      "Finish the deterministic model.",
+      "Check capacity at and just beyond the boundary.",
+      "At exactly 300 seconds the queue is full without rejection.",
+      "The next second produces twenty excess readings.",
+      "End overload checks.",
+      "Start with a full backlog to check recovery.",
+      "Forty extra completions per second clear six thousand items in 150 seconds.",
+      "End the recovery test."
+    ],
+    "output": "2 passes. The queue reaches 6,000 after 300 seconds, rejects 20 in the next second and needs 150 seconds to recover at the higher rate.",
+    "task": "Design for a five-minute outage",
+    "prompt": "Set the write rate to zero for 300 seconds at 60 arrivals per second. Recover using 100 writes per second. Calculate the rejected total and the recovery time. Then propose a durable design if no accepted audit reading may be lost. Explain how a dashboard would mark old data.",
+    "checks": [
+      "The outage results in 6,000 waiting and 12,000 rejected.",
+      "At 100 writes per second the retained backlog takes 150 seconds to clear.",
+      "Your design explains acknowledgment, retry IDs and a freshness metric."
+    ],
+    "hint": "Verify start + incoming × seconds equals written + waiting + rejected. The recovery calculation covers only retained work. If clients retry all rejected events, add that traffic to the model. Acknowledge accepted events only after durable storage, and use their event IDs to recognize retries.",
+    "ref": "https://sre.google/sre-book/handling-overload/"
+  }
+]

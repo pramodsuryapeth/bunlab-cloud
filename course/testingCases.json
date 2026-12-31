@@ -1,0 +1,298 @@
+[
+  [
+    [
+      "A rule must accept 350 itself. Your test checks only 349 and 351. Which defect can escape?",
+      "Using > instead of >=",
+      "Returning true for every input",
+      "Returning false for every input",
+      "Both comparisons agree on either side and disagree exactly at 350."
+    ],
+    [
+      "A unit test cannot import its rule. What should you check before editing logic?",
+      "The file path and working directory",
+      "The comparison threshold",
+      "The alert wording",
+      "The runner has not reached the behaviour yet."
+    ],
+    [
+      "Which expectation gives independent evidence for a sensor limit?",
+      "Use the agreed result for a known input",
+      "Call the same function for both sides",
+      "Set expected equal to the observed value",
+      "A separate reference can detect an implementation mistake."
+    ],
+    [
+      "The requirement says above 80°C. What should the alarm return at exactly 80?",
+      "false",
+      "true",
+      "Always throw",
+      "Above is a strict comparison. The word choice at equality matters."
+    ],
+    [
+      "A test prints a correct result but stays green when you break the rule. What is missing?",
+      "An assertion on the actual result",
+      "More log formatting",
+      "An external database",
+      "Logging does not turn a mismatch into a failed test."
+    ]
+  ],
+  [
+    [
+      "A mixed report receives 0, 200, -1 and 310. How many are valid under the lab policy?",
+      "3",
+      "2",
+      "4",
+      "Only the negative value is rejected."
+    ],
+    [
+      "A report passes on its own but includes previous warnings in a second call. What should you inspect?",
+      "A counter outside the function",
+      "The text colour",
+      "The HTTP port",
+      "Shared mutable state can leak across calls."
+    ],
+    [
+      "A developer replaces filter with a loop and the returned fields stay correct. What should a behaviour test do?",
+      "Keep passing",
+      "Require the original filter call",
+      "Fail because the file changed",
+      "The implementation can change while the contract remains stable."
+    ],
+    [
+      "A module reports 0 slow and 0 rejected for two negative readings. Which assertion exposes the issue?",
+      "Expect rejected to equal 2",
+      "Check only that slow equals 0",
+      "Check that a report exists",
+      "An incomplete assertion misses lost invalid readings."
+    ],
+    [
+      "Which boundary checks the assembled report without a live database?",
+      "Call the public report function using its real local helpers",
+      "Read the source as text",
+      "Test only one helper with no report",
+      "The public output exercises collaboration inside the feature."
+    ]
+  ],
+  [
+    [
+      "A handler works directly but real requests receive 404. What should you inspect next?",
+      "The mounted route and requested URL",
+      "Only arithmetic inside the rule",
+      "The test file extension alone",
+      "A direct call can bypass route registration."
+    ],
+    [
+      "An HTTP test claims database persistence but uses an in-memory Map. What did it actually verify?",
+      "The local path using the temporary store",
+      "Durability after restart",
+      "Real database permissions",
+      "The chosen dependency defines what the test can establish."
+    ],
+    [
+      "A test starts a request and exits before its assertion. What is a likely mistake?",
+      "A missing await or returned promise",
+      "Too many status checks",
+      "Using an isolated port",
+      "The runner must know when asynchronous work is complete."
+    ],
+    [
+      "One service returns status 400 for missing input. Did fetch necessarily reject?",
+      "No, inspect response.status",
+      "Yes, every 4xx is a network rejection",
+      "Yes, only 2xx can be read",
+      "A normal HTTP failure reply is still a Response."
+    ],
+    [
+      "The API returns a string \"0\" where a number is required. Which check best catches it?",
+      "Compare the parsed body with the expected numeric field",
+      "Check status alone",
+      "Check only that the field exists",
+      "The body contract includes the field type."
+    ]
+  ],
+  [
+    [
+      "The help command prints the expected title but exits with code 2. Which conclusion fits?",
+      "The success journey failed",
+      "The title alone proves success",
+      "The code is irrelevant for scripts",
+      "Automation often relies on the exit code."
+    ],
+    [
+      "A heading appears after a network request. What should the browser test wait for?",
+      "The required visible heading with a deadline",
+      "Exactly two seconds on all machines",
+      "Only the initial HTML response",
+      "A visible condition can account for different rendering times."
+    ],
+    [
+      "The source title is correct but the packaged app shows an old name. What is worth inspecting?",
+      "Which web assets the binary actually serves",
+      "The number of assertions",
+      "The database isolation level",
+      "A stale bundle can reach the user even with correct source."
+    ],
+    [
+      "The CLI lab runs a child process successfully. Which part remains unverified?",
+      "The real browser application",
+      "The sample command exit code",
+      "The captured sample help text",
+      "A CLI process test does not establish browser behaviour."
+    ],
+    [
+      "A CLI error message moved from stderr to stdout. What check catches that regression?",
+      "Verify the error stream explicitly",
+      "Check only the exit code",
+      "Merge both streams and match the text",
+      "The destination of output can be part of the interface contract."
+    ]
+  ],
+  [
+    [
+      "The title is correct on home and wrong on the second project. Which sequence is essential?",
+      "Open two different projects and inspect both titles",
+      "Only open home twice",
+      "Only test an empty title",
+      "The second change is the trigger."
+    ],
+    [
+      "A new regression test fails because its fixture file is missing. What has it proved?",
+      "Setup is broken, the target defect is still unverified",
+      "The title bug was reproduced",
+      "The fix is complete",
+      "An unrelated failure cannot confirm reproduction."
+    ],
+    [
+      "Internal dependency names legitimately contain the old brand. What should a user-facing test inspect?",
+      "Actual visible text and specified metadata",
+      "Every internal filename",
+      "All comments in vendor code",
+      "The requirement concerns what the user encounters."
+    ],
+    [
+      "A snapshot changed after a release. What should happen before accepting it?",
+      "Review the difference against the intended behaviour",
+      "Automatically accept every update",
+      "Disable all future checks",
+      "An unreviewed baseline can endorse a defect."
+    ],
+    [
+      "A fix changed only the display function, yet navigation still overwrites its result. What extra check helps?",
+      "Verify the title after navigation settles",
+      "Check only the pure formatter",
+      "Verify the file exists",
+      "A later writer can undo a correct intermediate result."
+    ]
+  ],
+  [
+    [
+      "A notification costs money per send. Which assertion protects the customer?",
+      "Verify one send for one event",
+      "Only check that the object exists",
+      "Check the button colour",
+      "Repeated side effects are part of the behaviour."
+    ],
+    [
+      "An instant rejected mock represents a timeout. What is still untested?",
+      "Whether a real request is cancelled at the deadline",
+      "The handler’s reaction to rejection",
+      "The replacement returning a failure",
+      "Immediate failure does not exercise real timing or cancellation."
+    ],
+    [
+      "A mock always returns a number while the provider now returns an object. Which check can reveal this?",
+      "A contract check against the actual interface",
+      "More runs of the same stub",
+      "An unrelated title snapshot",
+      "An independent check detects a stale substitute."
+    ],
+    [
+      "A transient failure is followed by a valid reading of 140. Under one-retry policy what should happen?",
+      "Two calls and an ok result",
+      "One call and a false zero",
+      "Unlimited retries",
+      "The second success should end the retry loop."
+    ],
+    [
+      "A test replaces the monitor itself with a fixed answer. What was missed?",
+      "The actual decision logic",
+      "Only the test filename",
+      "The mock factory import",
+      "Keep the behaviour under test real and replace the external dependency."
+    ]
+  ],
+  [
+    [
+      "Both 199 and 201 pass after changing >= to >. Which input should you add?",
+      "200",
+      "500",
+      "0",
+      "Only equality distinguishes those two comparisons at this threshold."
+    ],
+    [
+      "The coverage report omits a feature. What should you verify first?",
+      "Which files were loaded and included",
+      "Whether the favicon changed",
+      "How many comments the file has",
+      "Coverage percentages refer to the measured set."
+    ],
+    [
+      "The rollback branch is untouched but the overall line percentage is high. What should you prioritize?",
+      "A failed transfer that must restore stock",
+      "A new test for formatting whitespace",
+      "Only a larger percentage label",
+      "A missed branch with high business impact deserves direct testing."
+    ],
+    [
+      "A new equality test catches a bug but line coverage is unchanged. Why?",
+      "The same line now receives a more revealing input",
+      "The new test must be broken",
+      "Line coverage measures assertions",
+      "One expression can behave differently without visiting additional lines."
+    ],
+    [
+      "You intentionally introduce a comparison defect. What proves the experiment was successful?",
+      "A relevant failure followed by a pass after restoring the rule",
+      "Changing the expectation to match it",
+      "Leaving the defect in the released app",
+      "Only change the code under investigation and verify recovery."
+    ]
+  ],
+  [
+    [
+      "An endpoint is ready but the final path is /login. What is the next targeted check?",
+      "Verify whether the test session was accepted",
+      "Increase the heading timeout immediately",
+      "Rebuild the database index",
+      "The app may be showing a different page from the one being checked."
+    ],
+    [
+      "All assertions pass but the test process stays alive. Where should you look?",
+      "Unclosed resources and teardown hooks",
+      "The fourth letter of the title",
+      "Whether 200 is a number",
+      "Listeners, timers or child processes can outlive the test."
+    ],
+    [
+      "A failure occurs only in a suite. Which experiment isolates shared state?",
+      "Run the case alone and after a suspected earlier case",
+      "Change the code and operating system together",
+      "Remove all assertions",
+      "Vary the preceding state while keeping the test itself fixed."
+    ],
+    [
+      "A trace shows HTTP 503 before the missing heading. Which evidence is most useful next?",
+      "The server-side request log for that failure",
+      "The font size of the absent heading",
+      "A guess that the route was perfect",
+      "Follow the earliest failing stage."
+    ],
+    [
+      "A breakpoint makes a timing failure disappear. What other technique can help?",
+      "Timestamped milestones during an uninterrupted run",
+      "Assume the defect is fixed",
+      "Pause every line for longer",
+      "Pausing changes timing. Lightweight traces preserve more of the original sequence."
+    ]
+  ]
+]

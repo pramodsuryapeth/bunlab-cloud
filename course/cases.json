@@ -1,0 +1,298 @@
+[
+  [
+    [
+      "Your fetch receives HTTP 404. Which check identifies that response?",
+      "Inspect response.status",
+      "Rely only on catch",
+      "Read the port from the body",
+      "A normal HTTP error response still resolves the fetch promise."
+    ],
+    [
+      "A certificate is valid and HTTPS works. What must the app still verify?",
+      "Access to the requested project",
+      "That TLS replaces all sign-in checks",
+      "That every measurement is accurate",
+      "Transport protection cannot determine project membership."
+    ],
+    [
+      "What does /readings?motor=M2 select in the lab?",
+      "A filter named motor with value M2",
+      "The hostname M2",
+      "Port M2",
+      "The part after ? carries query fields."
+    ],
+    [
+      "A client has already awaited reply.json(). How should it use the data again?",
+      "Keep the parsed object",
+      "Read the consumed body again",
+      "Call reply.text() after parsing",
+      "The body stream is normally consumed once."
+    ],
+    [
+      "A dashboard receives 200 with an offline flag. What does that prove?",
+      "The report request succeeded",
+      "Every sensor is online",
+      "The server refused the connection",
+      "HTTP success and the reported device state describe different things."
+    ]
+  ],
+  [
+    [
+      "curl sees 200 but a browser rejects cross-origin access. What should you inspect?",
+      "Origin and CORS response headers",
+      "Only SQL indexes",
+      "The sensor calibration",
+      "Browser sharing policy can differ from command-line access."
+    ],
+    [
+      "An Ubuntu server responds to ping. What has been established about port 4100?",
+      "Its listening state is still unknown",
+      "It definitely accepts HTTP",
+      "It must be closed",
+      "Ping does not exercise the application listener."
+    ],
+    [
+      "Which part of the round-trip lab makes a real client request?",
+      "The outer fetch with the server URL",
+      "The handler declaration alone",
+      "The pathname expression",
+      "Calling the global fetch starts client-side HTTP work."
+    ],
+    [
+      "What problem does stopping the temporary listener in finally prevent?",
+      "A lingering listener after an exception",
+      "Every HTTP 404",
+      "Invalid JSON from a device",
+      "Cleanup should happen on failure as well as success."
+    ],
+    [
+      "A preflight arrives before a cross-origin write. Which method is usually involved?",
+      "OPTIONS",
+      "PATCH",
+      "CONNECT",
+      "Browsers can ask which methods and request headers are permitted before sending the intended request."
+    ]
+  ],
+  [
+    [
+      "A retry uses the same event ID with a different duration. What does the lab return?",
+      "409",
+      "201",
+      "204",
+      "Conflicting content under an existing key requires a decision rather than a silent overwrite."
+    ],
+    [
+      "Which change is safe to repeat for the same intended state?",
+      "Set rpm to 700",
+      "Increase rpm by 100",
+      "Append another unique history entry",
+      "Setting the same target twice leaves the intended value unchanged."
+    ],
+    [
+      "A body contains only an opening brace. How does the lab classify it?",
+      "400 malformed JSON",
+      "422 missing field after parsing",
+      "200 with empty data",
+      "The parser cannot construct a valid value."
+    ],
+    [
+      "Two app replicas each have their own Map. Where should event uniqueness be enforced?",
+      "Shared durable storage",
+      "A separate local counter on each replica",
+      "A client-side button colour",
+      "Independent process maps cannot coordinate concurrent inserts."
+    ],
+    [
+      "An existing event records zero. Why compare its old value with undefined?",
+      "Zero is valid but falsy",
+      "Zero always means no event",
+      "Every missing value becomes zero",
+      "An explicit absence check preserves legitimate zero readings."
+    ]
+  ],
+  [
+    [
+      "Login succeeded but the next call returns 401. What is a useful safe check?",
+      "Inspect whether the cookie was sent without copying its value",
+      "Paste the full cookie into logs",
+      "Turn off all session checks",
+      "Presence and eligibility help locate the failure without revealing the secret."
+    ],
+    [
+      "A user can read Plant A. They request Plant B. What should the handler do?",
+      "Check Plant B access separately",
+      "Reuse the Plant A decision",
+      "Assume every signed-in user can read every plant",
+      "Authorization depends on the target as well as the identity."
+    ],
+    [
+      "A client submits a role field set to admin. Where should permissions come from?",
+      "Trusted server-side identity and policy data",
+      "The submitted role alone",
+      "A hidden form field",
+      "Clients can alter the data they send."
+    ],
+    [
+      "A valid session works on replica A and fails on B. What is worth checking?",
+      "Whether both replicas can validate the same session",
+      "The frontend heading",
+      "The duration units",
+      "Inconsistent session validation can cause alternating failures."
+    ],
+    [
+      "Which control specifically restricts ordinary cookie transmission to secure connections?",
+      "Secure",
+      "HttpOnly alone",
+      "A longer session lifetime",
+      "Secure restricts transmission. HttpOnly addresses script access."
+    ]
+  ],
+  [
+    [
+      "An authorization check refuses a call. Which sequence fits the teaching wrapper?",
+      "start, access, finish",
+      "start, handler, ready",
+      "start, access, handler, finish",
+      "An early refusal skips the handler while cleanup still runs."
+    ],
+    [
+      "What can go wrong with return next() inside a timed try and finally?",
+      "Cleanup can run before the promise settles",
+      "It always waits longer",
+      "It makes the callback synchronous",
+      "Awaiting inside the block keeps cleanup after the awaited work."
+    ],
+    [
+      "A protected operation throws. Where can the wrapper map that failure to a generic status?",
+      "catch",
+      "A CSS rule",
+      "The client hostname",
+      "The catch branch can translate internal failures while finally handles cleanup."
+    ],
+    [
+      "Why avoid an explicit return from finally here?",
+      "It can replace an earlier return or error",
+      "It guarantees an extra request",
+      "It permanently closes the network",
+      "Control flow in finally can override the outcome you meant to preserve."
+    ],
+    [
+      "Which field is most useful for joining safe logs from one request?",
+      "A request ID",
+      "A session secret",
+      "The entire request body",
+      "A correlation identifier connects events without requiring raw sensitive payloads."
+    ]
+  ],
+  [
+    [
+      "A slow dashboard only needs the latest temperature. What can bound its queue?",
+      "Keep the newest pending gauge value",
+      "Keep every old update forever",
+      "Open one socket per reading",
+      "A gauge can coalesce obsolete values when no history guarantee is required."
+    ],
+    [
+      "An audit stream cannot lose events. What supports recovery?",
+      "Durable events with replay",
+      "Discard all pending updates",
+      "Only display the latest number",
+      "A stored history lets a consumer recover missed records."
+    ],
+    [
+      "The socket is connected but no reading has arrived for an hour. What should the UI consider?",
+      "Marking the reading stale",
+      "Assuming the motor is healthy",
+      "Replacing the reading with zero",
+      "A connection does not prove measurement freshness."
+    ],
+    [
+      "Why add random variation to reconnect delays?",
+      "Reduce simultaneous retries by many clients",
+      "Make the JSON larger",
+      "Change the device ID",
+      "Spreading retries helps avoid a sudden reconnect surge."
+    ],
+    [
+      "A dashboard switches from M1 to M2. What must the server check?",
+      "Permission to subscribe to M2",
+      "Only the previous M1 permission",
+      "Only the socket’s age",
+      "A new subscription can target a different protected resource."
+    ]
+  ],
+  [
+    [
+      "Two readings have the same tick. What gives the lab a stable winner?",
+      "Add id DESC as a tie-breaker",
+      "Remove ORDER BY",
+      "Rely on insertion display order",
+      "A unique secondary sort determines a consistent first row."
+    ],
+    [
+      "Which design suits a current motor name reused by thousands of readings?",
+      "Reference a shared motor record",
+      "Copy the changing name into every reading",
+      "Use the name as a changing array position",
+      "One authoritative record simplifies a current-name update."
+    ],
+    [
+      "Which MongoDB field would often be reasonable to embed in one reading?",
+      "A short list of its tags",
+      "Every reading ever recorded",
+      "An unlimited copy of all projects",
+      "Small details used together fit naturally within one document."
+    ],
+    [
+      "Why might a database ignore an available index for a tiny table?",
+      "A table scan may cost less",
+      "Indexes force a query to fail",
+      "The query must have returned no data",
+      "A planner estimates cost. An index is an option rather than a guarantee."
+    ],
+    [
+      "How does the lab retrieve the most recent M1 row?",
+      "Filter M1 and sort newest first before limiting",
+      "Limit the entire table to one random record",
+      "Take the maximum duration",
+      "The newest sample need not have the largest duration."
+    ]
+  ],
+  [
+    [
+      "A writer debits A, then fails before crediting B. What state should remain after rollback?",
+      "A has 10 and B has 0",
+      "A has 7 and B has 0",
+      "A has 7 and B has 3",
+      "A failed atomic transfer should leave both shelves unchanged."
+    ],
+    [
+      "A pool budget is 24 and four replicas can run during rollout. What per-replica maximum leaves four spare slots?",
+      "5",
+      "6",
+      "8",
+      "Four times five uses twenty connections."
+    ],
+    [
+      "Why check the affected row count on a guarded debit?",
+      "No matching row means the debit did not occur",
+      "Every UPDATE inserts a row",
+      "The check changes the transaction timestamp",
+      "An unmet stock condition must prevent the credit."
+    ],
+    [
+      "A transaction also sends an email before failing. What can database rollback guarantee?",
+      "Only its own uncommitted database changes are cancelled",
+      "The email is recalled",
+      "Every external action is reversed",
+      "External systems need their own coordination strategy."
+    ],
+    [
+      "Queries take 5 ms yet requests wait 2 seconds for a database session. What should you inspect first?",
+      "Pool wait, borrowed sessions and release paths",
+      "Only sort order",
+      "The web font",
+      "Separate queue waiting from execution time to identify the actual bottleneck."
+    ]
+  ]
+]

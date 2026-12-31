@@ -1,0 +1,529 @@
+[
+  {
+    "title": "How a language model chooses its next token",
+    "blocks": [
+      [
+        "From a line of text to a prediction",
+        "An operator types “The API took 220 ms and the limit is 200 ms. Is it slow?” A language model can produce an explanation because it learned patterns in text and code. A common kind of model, an autoregressive language model, predicts the next piece of text repeatedly. A token is one piece in the model’s vocabulary. It could be a word, part of a word or punctuation.",
+        "First a tokenizer converts text into token IDs. An embedding table turns each ID into a list of numbers called a vector. Position information helps the model distinguish “A calls B” from “B calls A”. A transformer passes these lists through layers. In self-attention, a position forms a query representing what it needs. It compares that query with keys from available positions and combines their values using weights. A causal mask prevents an ordinary decoder from looking at future answer tokens. Multiple attention heads can mix information in different ways.",
+        "A feed-forward network transforms the information at each position. Residual connections carry earlier information forward. After many layers the model computes a score called a logit for each possible next token. Softmax converts the scores into positive probabilities summing to one. A decoding method picks a token, appends it and repeats. Generation stops at a stopping condition such as an end token or output limit."
+      ],
+      [
+        "Learning, answering and checking",
+        "In training, examples provide target next tokens. A loss measures how poorly the prediction matched the target. Backpropagation calculates how changing the weights affects the loss, and an optimizer updates those weights over many batches. During ordinary inference, the model uses the learned weights without retraining on your question. Pretraining teaches broad patterns. Later training can shape instruction following. A newer machine reading must still come from an actual data source.",
+        "Temperature changes how concentrated a sampling distribution is. Lower positive values favour high-scoring tokens. Top-p sampling limits choices to a group with enough combined probability. Neither setting verifies that a reading exists. A confident-sounding diagnosis can still invent a cause. In our monitor, code compares 220 against 200 and the model may explain the verified difference of 20 ms. We have no evidence yet about why it happened."
+      ]
+    ],
+    "name": "Train a tiny next-word predictor",
+    "intro": "A bigram model counts which word follows one previous word. It is a genuine small statistical model, with no neural layers or transformer attention. The short training set lets you inspect every count and understand why a probable answer can still be wrong for a particular machine.",
+    "file": "predict.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nconst samples = [\"api slow\", \"api slow\", \"api healthy\", \"db healthy\"];\nfunction train(previous: string) {\n  const counts = new Map<string, number>();\n  for (const sample of samples) {\n    const [left, right] = sample.split(\" \");\n    if (left !== previous) continue;\n    counts.set(right, (counts.get(right) ?? 0) + 1);\n  }\n  return counts;\n}\nfunction probability(previous: string, next: string) {\n  const counts = train(previous);\n  const total = [...counts.values()].reduce((sum, n) => sum + n, 0);\n  return total ? (counts.get(next) ?? 0) / total : null;\n}\ntest(\"history is different from a live reading\", () => {\n  expect(probability(\"api\", \"slow\")).toBeCloseTo(2 / 3);\n  expect(probability(\"db\", \"slow\")).toBe(0);\n  expect(probability(\"motor\", \"slow\")).toBeNull();\n});",
+    "notes": [
+      "Load Bun’s test registration and comparison functions.",
+      "Use four invented two-word examples as training data.",
+      "Build a frequency table for one previous word.",
+      "Store each possible next word together with its count.",
+      "Read one training example per iteration.",
+      "Split the two-word example into its context and target.",
+      "Ignore examples with a different context.",
+      "Start an unseen target at zero and add this occurrence.",
+      "The table now contains all matching examples.",
+      "Expose the learned frequencies to prediction code.",
+      "Finish training for one word.",
+      "Ask how frequently next followed previous in this data.",
+      "Build the little table. A larger program would reuse the trained model.",
+      "Add counts across possible next words.",
+      "Divide by the matching total. A context with no examples returns no estimate.",
+      "End the conditional probability function.",
+      "Check the numbers learned from the dataset.",
+      "Two of the three API examples end in slow.",
+      "The only database example ends in healthy.",
+      "There are no examples for motor, so the model abstains.",
+      "Finish checking both familiar and unfamiliar contexts."
+    ],
+    "output": "1 pass. The model estimates about 0.667 after api, zero after db and no estimate after motor.",
+    "task": "Change the evidence and compare the prediction",
+    "prompt": "Add two api healthy examples. Predict the new probability of slow. Now give your application a current 260 ms reading and a 200 ms limit. Write an assertion for the alert based on those two numbers, independently of the training counts.",
+    "checks": [
+      "The learned slow frequency changes to 2/5.",
+      "The live comparison still triggers a warning.",
+      "You can explain why the historical majority is not a current measurement."
+    ],
+    "hint": "Update the first expected fraction only after calculating it by hand. Add expect(260 >= 200).toBe(true). A previously unseen target can receive zero in this simple model without being impossible in reality. A transformer uses more context and a different training mechanism.",
+    "ref": "https://huggingface.co/learn/llm-course/chapter1/4"
+  },
+  {
+    "title": "Make room for the evidence",
+    "blocks": [
+      [
+        "Why a word count is unreliable",
+        "A developer pastes a long Kubernetes log into an assistant. The log contains timestamps, service IDs, punctuation and repeated file paths. Splitting at spaces treats many of these as one word. A tokenizer may split them into several pieces. One model’s vocabulary can also split the same string differently from another’s. Check with the encoding used by the model you intend to call.",
+        "A common tokenization method learns frequent sequences and assigns them IDs. Familiar sequences may become single tokens, while unfamiliar input may break into smaller units. Leading spaces and capitalization can affect the pieces. Token IDs are vocabulary lookups. A larger numeric ID does not mean a more important word. Decoding a full sequence should recover the original ordinary text, including spaces.",
+        "Think of context as the material available for the current call. Instructions, message history, tool definitions, retrieved evidence and output allowances all compete for space. A model may have a separate maximum response size and provider-specific accounting. The usable budget is smaller than the advertised window when other parts already occupy space."
+      ],
+      [
+        "Decide what survives a long incident",
+        "Suppose your application budgets 8,000 tokens, with 1,000 for instructions and tools, 2,200 for history and 1,200 for the response. That leaves 3,600 for evidence. Four 800-token excerpts fit with 400 left for labels and formatting. A fifth would exceed the budget. If the reserve already exceeds the limit, stop and reduce the request before sending it.",
+        "Select the lines around the first failure, include a small successful comparison and preserve timestamps and source IDs. Remove passwords, cookies and tokens used as credentials. Preserve the user’s goal and unresolved facts in a short summary. A model can overlook an important line even when everything fits. Check whether the excerpts actually support the requested answer."
+      ]
+    ],
+    "name": "Count real tokens and pack a prompt",
+    "intro": "Use js-tiktoken with the named cl100k_base encoding. The example measures exact text tokens for that encoding. Its 80-token window and overhead are invented for practice. A real chat service can wrap messages differently, so compare the provider’s reported usage when available.",
+    "file": "budget.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nimport { getEncoding } from \"js-tiktoken\";\nconst encoder = getEncoding(\"cl100k_base\");\nconst count = (text: string) => encoder.encode(text).length;\nfunction pack(lines: string[], capacity: number) {\n  if (capacity < 0) throw new Error(\"No budget\");\n  let text = \"\";\n  for (const line of lines) {\n    const candidate = text ? text + \"\\n\" + line : line;\n    if (count(candidate) <= capacity) text = candidate;\n  }\n  return text;\n}\ntest(\"the most useful reading fits\", () => {\n  const first = \"R7 api 220 ms at 10:05\";\n  const result = pack([first, \"noise \".repeat(200), \"P2 limit 200 ms\"], 80 - 30 - 20);\n  expect(result).toBe(first + \"\\nP2 limit 200 ms\");\n  expect(count(result)).toBeLessThanOrEqual(30);\n  expect(encoder.decode(encoder.encode(result))).toBe(result);\n});",
+    "notes": [
+      "Load the testing tools.",
+      "Import a tokenizer that runs locally after installation.",
+      "Select one explicit vocabulary so the measurement is reproducible.",
+      "Encode the whole text and return its token count.",
+      "Accept evidence in priority order and a text-only token allowance.",
+      "Reject a plan where reserved space exceeds the total.",
+      "Start with no evidence selected.",
+      "Try the most important remaining line first.",
+      "Include the newline that would actually separate two excerpts.",
+      "Keep only complete lines that fit the measured allowance.",
+      "Continue past an oversized line to try later short evidence.",
+      "Return the exact text that was counted.",
+      "Finish the evidence selector.",
+      "Check a deliberately small context budget.",
+      "Give the current reading the highest priority.",
+      "Reserve 30 for instructions and 20 for the answer, leaving 30.",
+      "The long noise block should be skipped without losing the policy.",
+      "Verify the complete assembled text fits the allowance.",
+      "Check that encoding and decoding preserve the text.",
+      "End the test."
+    ],
+    "output": "1 pass. R7 and P2 fit together within 30 text tokens and the oversized line is excluded.",
+    "task": "Measure your own technical text",
+    "prompt": "Compare the token counts of api, a space followed by api, and a sample path such as /var/log/my-service.log. Print the token IDs too. Then reduce the evidence allowance to exactly the cost of the first line and check the output. Try a negative budget.",
+    "checks": [
+      "The printed token IDs come from the named tokenizer.",
+      "The first line fits its exact allowance without truncation.",
+      "A negative allowance throws the expected error."
+    ],
+    "hint": "Use console.log(encoder.encode(text)) to inspect the pieces. Measure the packed string as one sequence since joining text can change token boundaries. Pass count(first) as the capacity and check the negative case with toThrow.",
+    "ref": "https://platform.openai.com/tokenizer"
+  },
+  {
+    "title": "Give an agent a goal and a stopping rule",
+    "blocks": [
+      [
+        "What makes an application agentic?",
+        "A fixed workflow executes steps chosen by a developer. An agent lets a model select some next actions in response to observations. A support assistant might need a measurement, a policy or a clarification. A fixed workflow is often easier for a known lookup. Model-directed choice becomes useful when the next action depends on a changing question or an unexpected result.",
+        "A typical loop has a goal, available actions, current evidence and limits. The model proposes an action. The host checks whether the action is allowed, runs the tool, records the observation and asks what remains. Once the evidence is sufficient the host returns an answer. The host owns permissions, not the generated text. Tool descriptions should state what the tool accepts, what it returns and when it cannot help.",
+        "For “Why did the API warn?” two facts are necessary. R7 reports 220 ms. P2 sets a limit of 200 ms. The comparison explains the warning. Diagnosing a database bottleneck would require different observations. A good assistant separates the rule that fired from the cause of the delay."
+      ],
+      [
+        "Build a bounded feedback loop",
+        "A model can repeat a failed action, use an outdated observation or request a tool outside the task. Set maximum steps, time limits and a budget for expensive calls. Keep a trace of action names, result IDs and safe status fields. A repeated request with identical arguments and unchanged evidence is a signal to stop or ask for information. Bounded retries can be appropriate for temporary failures.",
+        "Define success before choosing a model. For ten known incidents, check whether the assistant used the correct source, selected only allowed tools, stopped when data was missing and reported the right numbers. Record latency and call count alongside correctness. A fluent paragraph with a made-up cause fails the evidence check."
+      ]
+    ],
+    "name": "Run a bounded agent harness",
+    "intro": "A scripted planner stands in for a model. This makes the controller test repeatable without an API key. The two lookups use local fixtures. You will test the host’s behaviour when the plan succeeds, repeats or runs out of steps.",
+    "file": "agent.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\ntype Action = \"read\" | \"policy\" | \"finish\";\nfunction run(plan: Action[], budget: number) {\n  const seen = new Set<Action>();\n  let reading: number | undefined, limit: number | undefined;\n  for (const action of plan.slice(0, budget)) {\n    if (action === \"finish\") {\n      if (reading === undefined || limit === undefined) return \"missing evidence\";\n      return reading >= limit ? \"warning\" : \"normal\";\n    }\n    if (seen.has(action)) return \"repeated lookup\";\n    seen.add(action);\n    if (action === \"read\") reading = 220;\n    if (action === \"policy\") limit = 200;\n  }\n  return \"incomplete\";\n}\ntest(\"answers only after both observations\", () => {\n  expect(run([\"read\",\"policy\",\"finish\"], 3)).toBe(\"warning\");\n  expect(run([\"read\",\"finish\"], 3)).toBe(\"missing evidence\");\n});\ntest(\"stops a loop or exhausted budget\", () => {\n  expect(run([\"read\",\"read\",\"finish\"], 3)).toBe(\"repeated lookup\");\n  expect(run([\"read\",\"policy\",\"finish\"], 2)).toBe(\"incomplete\");\n});",
+    "notes": [
+      "Import Bun’s test helpers.",
+      "List the three actions understood by this small controller.",
+      "Supply a simulated sequence of model decisions and an action limit.",
+      "Track completed lookups for this one request.",
+      "Represent missing evidence explicitly until it arrives.",
+      "Consider at most the allowed number of proposed actions.",
+      "Check whether the planner wants to respond now.",
+      "Prevent the planner from answering before both facts exist.",
+      "Let deterministic code compare the verified numbers.",
+      "End the response branch.",
+      "Stop a repeated call that would produce the same fixture.",
+      "Mark this lookup as used.",
+      "Simulate reading the latest sample.",
+      "Simulate reading the warning policy.",
+      "Stop if the plan or allowed number of actions ends.",
+      "Report that no supported final answer was produced.",
+      "End the controller.",
+      "Cover a successful path and a premature finish.",
+      "Two successful lookups and a final decision fit within three actions.",
+      "A measurement by itself cannot establish the warning rule.",
+      "Close the evidence test.",
+      "Check two ways a planner could waste resources.",
+      "Reject an unchanged repeated action.",
+      "The budget includes the finish action in this controller.",
+      "End the stopping tests."
+    ],
+    "output": "2 passes. A complete plan warns, while an early finish, a repeated lookup and a short budget produce different outcomes.",
+    "task": "Handle an unavailable sensor",
+    "prompt": "Add a parameter representing an unavailable reader. The read action should return no measurement when the sensor is missing. Reject a negative or fractional step budget before starting. Try a successful reading of zero and make sure it survives validation.",
+    "checks": [
+      "Missing data never becomes a zero measurement.",
+      "Zero is classified as normal with a limit of 200.",
+      "Invalid step limits fail before a lookup happens."
+    ],
+    "hint": "Use an optional input object with a field that may be undefined. Keep the explicit undefined comparison. Validate the budget with Number.isInteger and a nonnegative check. Decide whether each tool failure should stop immediately or allow a partial answer.",
+    "ref": "https://openai.github.io/openai-agents-js/guides/multi-agent/"
+  },
+  {
+    "title": "Connect an application to an MCP server",
+    "blocks": [
+      [
+        "Separate the host, client and server",
+        "Imagine a terminal assistant that needs approved access to a monitoring service. The host is the application coordinating the conversation. It manages a client connection for each Model Context Protocol server. A server exposes capabilities such as callable tools, readable resources or reusable prompt templates. A tool is an operation, a resource supplies data and a prompt supplies a prepared interaction pattern.",
+        "When the client connects, initialization establishes protocol details and supported capabilities. The client can discover tools with tools/list, inspect the described inputs and request a call with tools/call. The server validates the arguments and returns a result. A result can describe a tool-level error even when the transport itself is working. Inspect both the protocol outcome and the returned content.",
+        "MCP uses structured messages based on JSON-RPC. Request IDs help clients associate replies with pending requests. A model provider’s own tool-call identifier may be different from a protocol request ID. The host keeps track of how the two relate. The model can suggest a tool, but a host can also call a server directly, as the lab does."
+      ],
+      [
+        "Choose a transport and troubleshoot it",
+        "A transport carries messages. With stdio the host launches a local program, writes protocol messages to its standard input and reads replies from standard output. Send ordinary logs to standard error so they do not corrupt the protocol stream. Streamable HTTP supports server communication over HTTP. The lab uses an in-memory pair of transports to exercise the protocol without opening a port.",
+        "If a tool is absent, check that the configured process starts in the right directory, initialization succeeds, the server advertises tools and the session can list the expected name. If discovery succeeds but a call fails, inspect the supplied argument shape, the caller’s permissions and the returned error type. Keep credentials out of traces. Validate access beyond the input schema and restrict each server to the capabilities it needs."
+      ]
+    ],
+    "name": "Discover and call a real MCP tool",
+    "intro": "This test uses the official TypeScript SDK’s v1 client and server in one process. They exchange protocol messages through linked in-memory transports. The reading is a local fixture. There is no model call, live sensor or network listener.",
+    "file": "mcp.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nimport { McpServer } from \"@modelcontextprotocol/sdk/server/mcp.js\";\nimport { Client } from \"@modelcontextprotocol/sdk/client/index.js\";\nimport { InMemoryTransport } from \"@modelcontextprotocol/sdk/inMemory.js\";\nimport { z } from \"zod\";\ntest(\"MCP discovers and reads M1\", async () => {\n  const server = new McpServer({name:\"lab-monitor\", version:\"1.0.0\"});\n  server.registerTool(\"get_reading\", {\n    description:\"Read the sample for M1\",\n    inputSchema:{ service:z.literal(\"M1\") }\n  }, async ({ service }) => ({\n    content:[{type:\"text\" as const, text:service + \" 220 ms [R7]\"}]\n  }));\n  const client = new Client({name:\"lab-client\", version:\"1.0.0\"});\n  const [left,right] = InMemoryTransport.createLinkedPair();\n  try {\n    await server.connect(left);\n    await client.connect(right);\n    const list = await client.listTools();\n    expect(list.tools.map(t => t.name)).toContain(\"get_reading\");\n    const reply = await client.callTool({name:\"get_reading\", arguments:{service:\"M1\"}});\n    expect(reply.content).toEqual([{type:\"text\", text:\"M1 220 ms [R7]\"}]);\n  } finally {\n    await Promise.allSettled([client.close(), server.close()]);\n  }\n});",
+    "notes": [
+      "Load the test runner.",
+      "Import the high-level server that registers capabilities.",
+      "Import a client that can discover and invoke tools.",
+      "Select a paired transport for a local protocol test.",
+      "Use a runtime schema to validate the requested service.",
+      "Run the lifecycle as one asynchronous test.",
+      "Give the server an identity for initialization.",
+      "Register one operation under a stable name.",
+      "Describe when this tool should be used.",
+      "Accept just the one sample device.",
+      "Receive the validated argument and construct the result object.",
+      "Send one text block with units and a source identifier.",
+      "Complete the tool registration.",
+      "Create the requester independently of the data provider.",
+      "Create two endpoints that send messages to each other.",
+      "Guarantee cleanup when the example ends.",
+      "Attach the server to one end before starting the handshake.",
+      "Attach the client and complete initialization.",
+      "Ask the server which tools it offers.",
+      "Check the operation was actually advertised.",
+      "Send a real protocol request with a supported argument.",
+      "Check the returned content instead of assuming discovery guarantees success.",
+      "Enter cleanup even if an assertion fails.",
+      "Attempt to close both endpoints even if one close operation fails.",
+      "End cleanup.",
+      "Finish the protocol test."
+    ],
+    "output": "1 pass. The client discovers get_reading and receives M1 220 ms [R7].",
+    "task": "Support a second device safely",
+    "prompt": "Allow M1 and M2 through the schema and keep one fixture per device. Return 80 ms with source R8 for M2. Add a client check for M2. Try an unknown device separately and inspect whether your SDK reports a tool error or a rejected request.",
+    "checks": [
+      "Both known devices are listed as valid inputs to the same tool.",
+      "M2 returns 80 ms with R8 and M1 stays unchanged.",
+      "An unknown ID never returns a successful reading."
+    ],
+    "hint": "Use z.enum([\"M1\",\"M2\"]) and a small fixture map. Validate the content and inspect isError on a resolved error result. Account for a rejected request separately. Schema validation controls shape and allowed values. A deployed server would still need a trusted caller identity and a resource access policy.",
+    "ref": "https://modelcontextprotocol.io/docs/learn/architecture"
+  },
+  {
+    "title": "Turn a model proposal into a checked action",
+    "blocks": [
+      [
+        "The model asks and the application acts",
+        "A user asks for the latest reading for a service. The application describes a function called get_reading, including its purpose and fields. The model may respond with a structured proposal naming the function, a call ID and arguments. That proposal is a request for the host to consider. It does not automatically execute your code or authenticate the requester.",
+        "The host parses the arguments and checks their runtime shape. A TypeScript annotation helps while writing the application, but incoming JSON is still untrusted at runtime. Verify the exact tool name, required fields, data types and allowed values. Then check what the authenticated caller is permitted to read. A known device may still belong to another project.",
+        "Run an approved tool with a deadline and bounded result size. Attach the result to the original call ID and return it to the model when the provider’s protocol requires it. The model can produce an explanation using that result. The application should preserve units, measurement time and source IDs. Text returned by a tool is evidence to inspect, not permission to perform extra operations."
+      ],
+      [
+        "Design for mistakes and retries",
+        "A tool that reads data has a different risk from one that restarts a machine. Prefer narrow read-only operations for this assistant. A change operation needs an explicit permission check, a clear target and a strategy for duplicate requests. An identifier used to match a response is not automatically a durable idempotency record that prevents a second write.",
+        "For an unreliable provider, distinguish malformed input, denied access, unavailable data and temporary failure. Returning zero for every failure makes the assistant confidently wrong. In evaluation, measure both the chosen action and whether the answer used the returned data faithfully. A good-looking sentence cannot repair a lookup for the wrong project."
+      ]
+    ],
+    "name": "Validate before touching the reader",
+    "intro": "This local dispatcher receives sample proposals that could have come from a model. A trusted caller supplies the allowed set separately. The reader is injected so that the test can prove denied calls did not touch it.",
+    "file": "dispatch.test.ts",
+    "code": "import { test, expect, mock } from \"bun:test\";\ntype Call = { id:string; name:string; args:unknown };\nfunction dispatch(call:Call, allowed:Set<string>, read:(s:string) => number) {\n  const {id,name,args} = call;\n  if (name !== \"get_reading\") return {id,error:\"unknown tool\"};\n  if (!args || typeof args !== \"object\" || !(\"service\" in args)) return {id,error:\"bad input\"};\n  const s = args.service;\n  if (s !== \"api\" && s !== \"db\") return {id,error:\"bad input\"};\n  if (!allowed.has(s)) return {id,error:\"denied\"};\n  return {id,service:s,ms:read(s)};\n}\ntest(\"one valid call and two refused proposals\", () => {\n  const read = mock((_name:string) => 220);\n  const allowed = new Set([\"api\"]);\n  const base = {id:\"c1\",name:\"get_reading\",args:{service:\"api\"}};\n  expect(dispatch(base,allowed,read)).toEqual({id:\"c1\",service:\"api\",ms:220});\n  expect(dispatch({...base,id:\"c2\",args:{service:\"db\"}},allowed,read).error).toBe(\"denied\");\n  expect(dispatch({...base,id:\"c3\",args:null},allowed,read).error).toBe(\"bad input\");\n  expect(read).toHaveBeenCalledTimes(1);\n});",
+    "notes": [
+      "Import assertions and a call-recording substitute.",
+      "Represent a host-parsed call envelope while keeping its arguments untrusted.",
+      "Receive the proposed action, trusted permissions and a reader.",
+      "Preserve the correlation ID independently from the device name.",
+      "Expose one permitted operation.",
+      "Require an object with the expected field.",
+      "Inspect the field only after establishing that it exists.",
+      "Restrict the selector to supported values.",
+      "Check access before invoking the reader.",
+      "Return only the requested value and its identifying fields.",
+      "Finish this simplified read-only dispatcher.",
+      "Exercise success and two failure categories.",
+      "Record calls while providing a fixed number.",
+      "Give this caller access to only the API service.",
+      "Create one well-formed proposal.",
+      "Check the complete successful result.",
+      "The database is a known target outside the caller’s scope.",
+      "Reject missing arguments separately from a permission failure.",
+      "Prove only the authorized request reached the reader.",
+      "End the dispatcher test."
+    ],
+    "output": "1 pass. Only c1 reaches the reader. Calls c2 and c3 return different error labels.",
+    "task": "Handle a tool that has no current reading",
+    "prompt": "Allow the reader to return undefined for unavailable data. Report unavailable in that case. Add another reader that returns zero. Test an unsupported operation name and confirm the original call ID survives each path.",
+    "checks": [
+      "Zero is returned as a valid measurement.",
+      "Unavailable data is reported explicitly.",
+      "The unsupported tool never calls the reader and its error includes the request ID."
+    ],
+    "hint": "Store the returned value once. Check ms === undefined rather than if (!ms). Change the reader type to number | undefined. Keep the call count check independent of the response text. Real transports should also validate the complete envelope before dispatch.",
+    "ref": "https://developers.openai.com/api/docs/guides/function-calling"
+  },
+  {
+    "title": "Retrieve the policy that applied at the time",
+    "blocks": [
+      [
+        "Build a source of evidence",
+        "Retrieval-augmented generation, or RAG, gives an answer generator selected material from an external collection. Imagine a factory changed its alert limit at 09:00. An API reading of 220 ms was normal at 08:59 and slow at 09:00. A search for “alert limit” may find both manuals. Picking the most recent document for every historical question would give a wrong explanation.",
+        "Ingestion is the preparation step. Extract readable text, remove repeated page furniture, split the material into meaningful passages and retain source metadata. Each passage, often called a chunk, needs enough context to make sense. Keep a warning threshold with its units, service name and exceptions. A little overlap can protect a sentence crossing a boundary. Too much overlap can fill the prompt with repeated paragraphs.",
+        "At question time, identify the user’s project and the event time. Restrict candidates to authorized material and matching validity intervals. Search the remaining text or vectors, choose a small candidate set, and optionally rerank those passages with a more precise method. Supply the strongest evidence with stable source IDs. Explain exactly what those records establish. When no compatible policy exists, return that gap instead of a guessed limit."
+      ],
+      [
+        "Evaluate retrieval separately from the answer",
+        "Prepare a small answer key containing a question, expected source IDs and facts the answer must preserve. Recall at k measures how much of the known relevant material appears among the first k results. If two of three required passages appear, recall is two thirds. Precision at k asks what fraction of the returned passages are relevant. Two useful passages out of five returned give precision of two fifths.",
+        "A missing policy in the candidates points toward indexing, filtering or ranking. The right policy in the prompt followed by a wrong threshold points toward answer construction or conflicting context. Check citations too. A real source can still be cited beside a claim it does not support. Test questions that have no answer and ones where the relevant document belongs to another project."
+      ]
+    ],
+    "name": "Connect an event to its versioned policy",
+    "intro": "Structured retrieval is enough for this example because we know the service and event time. The final wording is a template, so you can inspect the answer without calling a language model. Times are minutes after midnight on one shared day and time zone. The start is inclusive and the end is exclusive.",
+    "file": "policy.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nconst policies = [\n  {id:\"P1\",service:\"api\",from:0,until:540,limit:250},\n  {id:\"P2\",service:\"api\",from:540,until:1440,limit:200},\n  {id:\"D1\",service:\"db\",from:0,until:1440,limit:500}\n];\nfunction explain(service:string, minute:number, ms:number) {\n  const matches = policies.filter(p => p.service === service && p.from <= minute && minute < p.until);\n  if (matches.length !== 1) return \"policy unresolved\";\n  const p = matches[0]!;\n  const state = ms >= p.limit ? \"warning\" : \"normal\";\n  return state + \" at \" + ms + \" ms, limit \" + p.limit + \" ms [\" + p.id + \"]\";\n}\ntest(\"one minute changes the applicable evidence\", () => {\n  expect(explain(\"api\",539,220)).toBe(\"normal at 220 ms, limit 250 ms [P1]\");\n  expect(explain(\"api\",540,220)).toBe(\"warning at 220 ms, limit 200 ms [P2]\");\n  expect(explain(\"motor\",540,220)).toBe(\"policy unresolved\");\n});",
+    "notes": [
+      "Import the Bun test helpers.",
+      "Prepare two revisions for one service and a separate policy for another.",
+      "Use P1 from midnight until just before 09:00.",
+      "Use P2 starting exactly at 09:00.",
+      "A valid document for a different service must not enter the API answer.",
+      "End the local policy collection.",
+      "Receive an already authorized service, event time and measurement.",
+      "Keep only the same service and the version effective at that instant.",
+      "Abstain if the source is absent or overlapping versions make it ambiguous.",
+      "Read the single verified policy remaining after filtering.",
+      "Apply the inclusive comparison in ordinary code.",
+      "Construct an answer that names its evidence and preserves units.",
+      "End retrieval and answer formatting.",
+      "Check both sides of the policy transition.",
+      "At 08:59 the reading is below the old threshold.",
+      "At 09:00 the same reading crosses the new threshold.",
+      "A missing service policy should not borrow another service’s rule.",
+      "End the evidence checks."
+    ],
+    "output": "1 pass. The same 220 ms observation changes from normal under P1 to warning under P2.",
+    "task": "Create a gap and an overlap",
+    "prompt": "Work on a fresh copy. Move P2’s start to minute 545 and test minute 542. Next move its start to minute 535 and test minute 539. Restore 540 and add an assertion for the database service.",
+    "checks": [
+      "The gap returns policy unresolved.",
+      "The overlap also returns policy unresolved.",
+      "The database result cites D1 even when an API document matches the time."
+    ],
+    "hint": "Run each deliberate change separately. Filtering and checking the count reveals ambiguity that a first-match search would hide. For a production record include a full timestamp and the project scope, then verify access before returning text.",
+    "ref": "https://developers.openai.com/api/docs/guides/retrieval"
+  },
+  {
+    "title": "Find similar passages with vectors",
+    "blocks": [
+      [
+        "Represent meaning as a point",
+        "A maintenance engineer searches “dashboard is taking forever”. The manual calls the problem “high response latency”. Keyword matching may miss this link. An embedding model converts each passage and query into a list of numbers. It is trained so related items can be close according to a chosen measure. The individual coordinates of a real embedding rarely have a simple human-readable meaning.",
+        "A vector database stores these vectors together with IDs and fields such as project, language and document version. It can search for nearby vectors while restricting eligible records. Keep the embedding model, preprocessing and dimensions compatible. Two different models may both output the same number of coordinates yet arrange meanings differently. A model migration often needs a new index and fresh embeddings.",
+        "Cosine similarity compares direction. Multiply corresponding coordinates and add the products to get the dot product. Divide by the product of the two lengths. The result ranges from minus one to one for nonzero real vectors. Pointing in the same direction gives one, perpendicular directions give zero and opposite directions give minus one. A zero vector has no defined direction. A similarity of 0.8 is not an 80 percent probability of truth."
+      ],
+      [
+        "Speed, quality and exact identifiers",
+        "An exact scan compares a query to every eligible vector. For a small collection that is often a useful baseline. Approximate nearest-neighbour indexes such as HNSW use a navigable graph to find promising candidates without checking every record. They trade memory, build time, search time and accuracy. Evaluate how often an approximate index retrieves the same neighbours as exact search on representative queries.",
+        "For an error code such as E1042, exact text search can be stronger than semantic search alone. A hybrid design can combine each ranking and rerank a short list. Compare results using known queries and source IDs. A highly similar document from the wrong project or date still cannot answer the current request. Apply access restrictions before providing content to a model."
+      ]
+    ],
+    "name": "Rank two-dimensional examples",
+    "intro": "The vectors below are invented for hand calculation. The code performs real cosine arithmetic and an exact in-memory ranking. No database server or external embedding model is required. The full scan is useful as a reference for a later indexed implementation.",
+    "file": "vectors.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nfunction cosine(a:number[], b:number[]) {\n  if (a.length !== b.length) throw new Error(\"Dimensions differ\");\n  const length = Math.hypot(...a) * Math.hypot(...b);\n  if (!Number.isFinite(length) || length === 0) throw new Error(\"Invalid length\");\n  const dot = a.reduce((sum,x,i) => sum + x * b[i]!, 0);\n  return dot / length;\n}\ntest(\"rank the closest direction first\", () => {\n  const query = [1,0];\n  const docs = [{id:\"B\",v:[0,2]}, {id:\"A\",v:[3,4]}];\n  const ranked = docs.map(d => ({id:d.id,score:cosine(query,d.v)}))\n    .sort((a,b) => b.score - a.score);\n  expect(ranked[0]!.id).toBe(\"A\");\n  expect(ranked[0]!.score).toBeCloseTo(0.6);\n  expect(() => cosine(query,[0,0])).toThrow(\"Invalid length\");\n});",
+    "notes": [
+      "Bring in the test helpers.",
+      "Accept two numeric vectors for comparison.",
+      "Reject arrays whose coordinates cannot be paired.",
+      "Compute each Euclidean length and multiply them.",
+      "Refuse zero-length or unusable inputs before division.",
+      "Multiply coordinates at matching positions and accumulate the products.",
+      "Normalize the dot product to measure direction.",
+      "Finish the similarity function.",
+      "Compare two eligible documents with one query.",
+      "Point the query along the positive horizontal axis.",
+      "Put the weaker match first to make sure sorting does real work.",
+      "Turn each document into an identifier and a similarity score.",
+      "Sort the newly created list with the highest score first.",
+      "The 3,4 vector is closer to the query than the vertical one.",
+      "Three divided by five gives 0.6.",
+      "The zero vector should never produce a misleading numeric result.",
+      "Finish the ranking check."
+    ],
+    "output": "1 pass. A scores 0.6 and B scores 0. The zero vector is rejected.",
+    "task": "Test scale, direction and dimension",
+    "prompt": "Add C with coordinates [6,8] and D with [-1,0]. Calculate their scores without code first. Test different dimensions and create a rule that breaks equal scores by ID.",
+    "checks": [
+      "A and C have the same cosine score.",
+      "D points in the opposite direction and scores minus one.",
+      "Mismatched dimensions fail before arithmetic and tied documents have a stable ordering."
+    ],
+    "hint": "Multiplying a nonzero vector by a positive number keeps its direction. Use a secondary comparison such as a.id.localeCompare(b.id) when the main comparator returns zero. Use approximate assertions for decimal scores.",
+    "ref": "https://github.com/pgvector/pgvector"
+  },
+  {
+    "title": "Remember preferences without reporting old facts",
+    "blocks": [
+      [
+        "Separate conversation history from durable memory",
+        "An operator likes delays shown in milliseconds. Five minutes ago the API was slow. One statement is a preference. The other is a time-sensitive observation. If the assistant remembers both forever and treats them the same, it can produce an incorrect status report even while using the correct units.",
+        "Working context holds material selected for a particular call. A conversation store keeps earlier turns. A durable memory store can keep approved preferences, facts or previous outcomes. A model’s learned weights are separate from all three. Saving a memory record does not retrain the model, and retrieving a record does not guarantee it belongs in the current answer.",
+        "A useful record includes owner, project, value, source and timestamps. Start with the minimum information needed. Separate a user-wide display preference from a project-specific setting. Treat a one-time instruction such as “show seconds for this report” as a local choice unless the user asks to make it permanent. Preserve a way to inspect, correct or delete records."
+      ],
+      [
+        "Make freshness a rule you can test",
+        "A time to live, or TTL, defines how long a record remains eligible. Suppose the monitoring system requires an observation younger than 30 seconds. At age 29 it is fresh. At exactly 30 the display should ask for another observation. Reject future timestamps until you understand the clock difference. Use consistent time units on both sides.",
+        "Check ownership and scope before returning any result. Do not put raw session credentials or unnecessary personal details into memory. A summary can accidentally preserve an earlier error after a correction, so invalidate relevant caches and derived summaries as well. A record that expired for display may still exist in storage. Retention and deletion need separate policies."
+      ]
+    ],
+    "name": "Test identity and time with a fixed clock",
+    "intro": "The lab treats the user and project parameters as trusted values supplied by a host. A real app should obtain them from authenticated context. The fixture is in memory and disappears after the test. All time values here use seconds.",
+    "file": "memory.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nconst record = {owner:\"u1\",project:\"west\",ms:220,at:100,source:\"R7\"};\nfunction recall(user:string, project:string, now:number) {\n  if (user !== record.owner || project !== record.project) return null;\n  const age = now - record.at;\n  if (!Number.isFinite(age) || age < 0 || age >= 30) return null;\n  return {ms:record.ms,source:record.source};\n}\ntest(\"scope is checked before reuse\", () => {\n  expect(recall(\"u2\",\"west\",110)).toBeNull();\n  expect(recall(\"u1\",\"east\",110)).toBeNull();\n});\ntest(\"freshness has a precise boundary\", () => {\n  expect(recall(\"u1\",\"west\",129)).toEqual({ms:220,source:\"R7\"});\n  expect(recall(\"u1\",\"west\",130)).toBeNull();\n  expect(recall(\"u1\",\"west\",99)).toBeNull();\n});",
+    "notes": [
+      "Load Bun’s test helpers.",
+      "Store a fictional measurement with its origin and scope.",
+      "Ask whether this measurement may be used at the supplied time.",
+      "Require both ownership and project membership in this simplified example.",
+      "Calculate the number of seconds since the observation.",
+      "Reject malformed, future and expired observations.",
+      "Return just the fields needed for the current answer.",
+      "End the retrieval policy.",
+      "Verify that nearby records cannot cross identity boundaries.",
+      "Another user cannot read this record.",
+      "The same user in a different project cannot reuse it here.",
+      "Complete the scope checks.",
+      "Compare values immediately before and at the deadline.",
+      "A 29-second-old measurement is still usable.",
+      "At 30 seconds request new evidence instead.",
+      "A future observation needs a clock check.",
+      "End the time tests."
+    ],
+    "output": "2 passes. Only the right owner and project with a fresh observation can reuse R7.",
+    "task": "Add a temporary display preference",
+    "prompt": "Write a small formatter that reads a saved unit of ms and accepts an optional one-call override of s. With fresh data, display 220 ms or 0.22 s. With expired data, display unavailable. Do not mutate the saved preference.",
+    "checks": [
+      "A temporary override affects only one report.",
+      "The next normal report returns to milliseconds.",
+      "An expired observation displays unavailable in either unit."
+    ],
+    "hint": "Call recall before formatting. If it returns null, stop. Otherwise choose override ?? savedUnit and divide by 1000 only for seconds. A preference can control formatting but it cannot supply a missing measurement.",
+    "ref": "https://developers.openai.com/api/docs/guides/conversation-state"
+  },
+  {
+    "title": "Coordinate independent agents and verify the result",
+    "blocks": [
+      [
+        "Give each participant one clear responsibility",
+        "Consider an incident investigation with two sources. A telemetry reader can see a measurement. A policy reader can see the rule effective at that time. A coordinator asks for both and checks that the service, project and dates match. A separate reviewer can verify every number against the returned records. Each role should have just the access needed for its job.",
+        "A manager pattern keeps one coordinator responsible for the final answer. A handoff transfers responsibility to another agent when the task changes. Parallel work helps when tasks are independent. If a policy can only be chosen after finding the event time, first retrieve the reading or request the policy history and filter it afterwards. Sending unrelated work to extra agents increases cost and the number of failure points.",
+        "Write an explicit result contract. Include a source ID, service, observation time, units and any uncertainty. Prefer small structured records over unbounded conversation transcripts. A coordinator can validate a numeric field and compare two timestamps more reliably than it can parse a long explanation. When two roles disagree, check their evidence and their scopes. Agreement alone does not establish truth."
+      ],
+      [
+        "Plan for a partial answer",
+        "A failed policy reader should leave a known measurement available. The assistant can report 220 ms while stating that the threshold could not be verified. Promise.allSettled can preserve both outcomes. A promise that never settles still needs a deadline. Production implementations should bound retries and cancel abandoned work where supported.",
+        "Measure the benefit against a single workflow. Run the same incidents through both designs and record correct classifications, unsupported claims, time to answer and total calls. If two agents read the same bad source, their errors are correlated. A second opinion is useful when it adds independent evidence or a check that the first path lacks."
+      ]
+    ],
+    "name": "Coordinate two asynchronous readers",
+    "intro": "These are local functions standing in for agent roles. No AI calls are made. Both tasks start before the coordinator waits. A rejected policy read produces a partial report while a mismatch is refused. This small lab checks the service ID. The assignment adds time validity.",
+    "file": "team.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\ntype Rule = {service:string; limit:number; id:string};\nasync function coordinate(policy:() => Promise<Rule>) {\n  const sample = async () => ({service:\"api\",ms:220,id:\"R7\"});\n  const [reading,rule] = await Promise.allSettled([sample(),policy()]);\n  if (reading.status === \"rejected\") return \"no reading\";\n  const r = reading.value;\n  if (rule.status === \"rejected\") return r.id + \" measured \" + r.ms + \" ms, policy unavailable\";\n  const p = rule.value;\n  if (p.service !== r.service) return \"scope mismatch\";\n  return [r.id,p.id,r.ms >= p.limit ? \"warning\" : \"normal\"].join(\" \");\n}\ntest(\"uses compatible evidence\", async () => {\n  const answer = await coordinate(async () => ({service:\"api\",limit:200,id:\"P2\"}));\n  expect(answer).toBe(\"R7 P2 warning\");\n});\ntest(\"incomplete evidence cannot become a diagnosis\", async () => {\n  expect(await coordinate(async () => {throw new Error(\"Timeout\")})).toBe(\"R7 measured 220 ms, policy unavailable\");\n  expect(await coordinate(async () => ({service:\"db\",limit:500,id:\"D1\"}))).toBe(\"scope mismatch\");\n});",
+    "notes": [
+      "Load the test runner and comparison helpers.",
+      "Specify what a successful policy reader must return.",
+      "Inject the policy reader so its result can vary per test.",
+      "Define an independent telemetry source.",
+      "Start both operations and retain their separate outcomes in input order.",
+      "Stop when the primary measurement is missing.",
+      "Access the successful reading after checking the result status.",
+      "Preserve the known fact without guessing a classification.",
+      "Access the policy only after its success is established.",
+      "Refuse to combine a database rule with an API measurement.",
+      "Calculate the label and carry both evidence identifiers forward.",
+      "Finish the coordinator.",
+      "Test the complete path with matching services.",
+      "Return the applicable API threshold.",
+      "Verify both sources and the computed label.",
+      "End the success case.",
+      "Exercise two different failure modes.",
+      "Verify the partial report after a failed lookup.",
+      "Reject a well-formed rule for another service.",
+      "Finish the coordination checks."
+    ],
+    "output": "2 passes. The coordinator distinguishes a verified warning, an unavailable policy and incompatible evidence.",
+    "task": "Reject a rule from the wrong time",
+    "prompt": "Add a measurement minute to the sample and effective start and end minutes to each policy fixture. Accept the start instant and reject the end. Make one example where the service matches but the policy expired a minute earlier.",
+    "checks": [
+      "An active policy still produces the original verified answer.",
+      "A future or expired version returns a time mismatch.",
+      "A failed policy lookup still preserves the original reading."
+    ],
+    "hint": "Reuse the interval from chapter 6.6. Compare p.from <= r.minute and r.minute < p.until only after confirming service and successful lookup. A real application also checks project, source trust and consistent time zones.",
+    "ref": "https://openai.github.io/openai-agents-js/guides/multi-agent/"
+  },
+  {
+    "title": "Trace an OpenCode feature from input to output",
+    "blocks": [
+      [
+        "Read one behaviour rather than the whole repository",
+        "Start with a question you can observe. For example, when a user selects an agent in a coding assistant, which capabilities reach the model and which operations can actually execute? First capture the command, active revision and visible result. The public OpenCode project and a CHAI-style fork may have different paths and configuration names. A file path from another version is only a lead until you verify it locally.",
+        "Find the entry command using the package manifest, then follow the function that handles the option. Locate the configuration reader, the selection of the agent and model, the tool definitions supplied to the provider and the permission decision before execution. Keep a small trace with one row per stage. Record file, function, input, output and the test that confirms your interpretation. Trace the returned event into the terminal or web display.",
+        "A tool shown in a menu, a tool advertised to a model and a tool permitted to execute are different states. A disabled button cannot enforce server-side policy. When following a flag, identify every place the value is read and which operation it guards. A flag controlling model metadata refresh does not by itself prove all provider or update requests are disabled."
+      ],
+      [
+        "Connect a source change to a regression test",
+        "Suppose a fork should show a custom brand in CLI help, a terminal title and a web tab. Search for the visible text, then follow the code that uses it. Test the built command as well as the helper function. A stale bundle can produce a different result than a source check. For an AI action use a controlled provider substitute in a separate practice project and verify whether the reader or sender was actually called.",
+        "A useful review note distinguishes confirmed behaviour from hypotheses. State the revision, action, observed result and remaining unknowns. The walkthrough contains read-only Git commands for a local checkout with a packages folder. The public documentation link explains OpenCode agent concepts. The lab is an original small model of an agent controller. It makes no claims about the implementation of a specific fork."
+      ]
+    ],
+    "name": "Trace configuration, permission and execution",
+    "intro": "This miniature pipeline lets you inspect the boundary between a model proposal and a tool operation. The model proposal is simulated. A mock records whether the final action was reached. Changing a display title should not affect the permission tests.",
+    "file": "trace.test.ts",
+    "code": "import { test, expect, mock } from \"bun:test\";\ntype Config = { showTool:boolean; allowRead:boolean };\nfunction turn(config:Config, proposal:string, read:() => string) {\n  const trace = [\"input\",\"config\"];\n  const offered = config.showTool ? [\"read_status\"] : [];\n  trace.push(\"proposal\");\n  if (!offered.includes(proposal)) return {trace,answer:\"not offered\"};\n  trace.push(\"permission\");\n  if (!config.allowRead) return {trace,answer:\"denied\"};\n  trace.push(\"tool\");\n  const answer = read();\n  trace.push(\"output\");\n  return {trace,answer};\n}\ntest(\"advertising never grants permission\", () => {\n  const read = mock(() => \"R7\");\n  const denied = turn({showTool:true,allowRead:false},\"read_status\",read);\n  expect(denied.answer).toBe(\"denied\");\n  expect(read).toHaveBeenCalledTimes(0);\n  const ok = turn({showTool:true,allowRead:true},\"read_status\",read);\n  expect(ok.trace).toEqual([\"input\",\"config\",\"proposal\",\"permission\",\"tool\",\"output\"]);\n  expect(read).toHaveBeenCalledTimes(1);\n});",
+    "notes": [
+      "Load the runner and a substitute that records calls.",
+      "Keep discovery and execution settings independent.",
+      "Accept trusted settings, a proposed action and a controlled tool implementation.",
+      "Record the first two stages without including private message text.",
+      "Construct the tool list visible to this sample model.",
+      "Record the moment the host receives the simulated action.",
+      "Refuse a proposal outside the advertised list.",
+      "Record an independent execution decision.",
+      "Stop even when the model could see the tool.",
+      "Record the allowed execution boundary.",
+      "Invoke the actual controlled reader exactly here.",
+      "Record the final stage before returning the result.",
+      "Expose the observable output and safe trace for tests.",
+      "Finish the miniature turn.",
+      "Check that capability discovery alone cannot authorize execution.",
+      "Use a repeatable local response.",
+      "Propose a visible action with permission disabled.",
+      "Confirm the host refuses the action.",
+      "Verify refusal happened before any data access.",
+      "Change only the permission and repeat the request.",
+      "Require the expected execution order in this teaching pipeline.",
+      "Only the permitted turn should reach the reader.",
+      "Complete the trace comparison."
+    ],
+    "output": "1 pass. The denied action makes zero tool calls and the authorized action makes exactly one.",
+    "task": "Build a source-reading report",
+    "prompt": "Add a third test where the tool is hidden but the operation would otherwise be allowed. Then use the read-only walkthrough commands in a checkout you are permitted to inspect, or use this lab as your sample source. Choose one flag and follow its path into a decision. Write your observations in the notebook.",
+    "checks": [
+      "The hidden tool returns not offered and makes zero calls.",
+      "Your notes name an entry point, a decision function and an observable result.",
+      "Your conclusion clearly separates what the test proved from any wider assumption."
+    ],
+    "hint": "Create a new mock for the hidden-tool test. In your notes record the flag value, the exact action that changed and one behaviour you did not test. In a real project check the active branch before quoting any path. Keep private code and secrets out of shared notes.",
+    "ref": "https://opencode.ai/docs/agents/"
+  }
+]

@@ -1,0 +1,380 @@
+[
+  {
+    "title": "Read an HTTP conversation",
+    "blocks": [
+      [
+        "A dashboard sends a request",
+        "You open a dashboard and see a motor at 72°C. Who supplied the number? A browser is the client. It asks a backend for a reading. The backend is code running on a machine that can read data, check permissions and reply. The front end decides where the number appears. A sensor could be offline even while the dashboard itself loads perfectly.",
+        "Read http://127.0.0.1:4100/readings?motor=M1 from left to right. The scheme http tells the client how to communicate. The address 127.0.0.1 means this machine. The port 4100 selects a listener. The path /readings names the collection. The query motor=M1 narrows the result. A URL fragment would stay in the browser. A hostname like a company domain normally needs a DNS lookup to find its network address.",
+        "With a new HTTPS connection, the client establishes protected communication and checks that the certificate is valid for the intended host. TLS protects the route between the communicating endpoints. The application must still check access and decide whether the number is accurate. This lab stays on loopback and uses plain HTTP so you can focus on the message structure."
+      ],
+      [
+        "Read a reply in two stages",
+        "A status describes how the server handled your request. The body carries details. 2xx indicates success, 3xx generally concerns redirection or reuse, 4xx signals a problem with the request as handled, and 5xx means the server could not fulfil it. A 204 response has no body to parse. A 200 can carry a report saying a particular motor is offline.",
+        "The fetch function returns a promise. Once response headers are available, you can inspect status and headers. Reading the body is another asynchronous step. A 404 normally resolves to a Response with ok set to false. A connection failure can reject before a Response exists. Use the Network panel to separate status errors, malformed body errors and network failures."
+      ]
+    ],
+    "name": "Following an example",
+    "intro": "This exercise builds real Request and Response objects in memory. No listener is needed. Accept conveys the client’s preference. Content-Type tells the client which format was actually sent. This example always chooses JSON. A full server may negotiate or reject unsupported formats.",
+    "file": "message.ts",
+    "code": "const req = new Request(\"http://127.0.0.1:4100/readings?motor=M1\", {\n  headers: { Accept: \"application/json\" }\n});\nconst id = new URL(req.url).searchParams.get(\"motor\");\nconst reply = Response.json({ motor: id, tempC: 72 });\nconsole.log(req.method, id, reply.status);\nconsole.log(reply.headers.get(\"content-type\"));\nconst data = await reply.json();\nconsole.log(data.tempC);",
+    "notes": [
+      "Construct a request object without sending it over a network. GET is the default method.",
+      "Add the client’s preference for a JSON document.",
+      "Finish describing the request.",
+      "Read the query field named motor. A missing field produces null.",
+      "Serialize the object as JSON and set its media type. The default success status is 200.",
+      "Inspect the method, chosen motor and status without consuming the body.",
+      "Print what the responder actually sent.",
+      "Read the body once and parse it into an object. Save it if you need it twice.",
+      "Read the number from the parsed object."
+    ],
+    "output": "GET M1 200 / application/json (possibly with a charset) / 72",
+    "task": "Make a missing motor explicit",
+    "prompt": "Remove ?motor=M1. Predict the output, then change the reply so a missing or blank motor returns 400 with a short JSON error. Keep the successful response for M1. Print the status and the whole parsed object in both cases.",
+    "checks": [
+      "M1 gives 200 and tempC 72.",
+      "An absent motor and a blank motor both produce 400.",
+      "The error body is read only once."
+    ],
+    "hint": "Check id?.trim() before constructing the reply. A null ID and a string containing only spaces should both fail. In the failure branch use Response.json({error:\"motor required\"}, {status:400}). Print the saved data object instead of an absent tempC.",
+    "ref": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview"
+  },
+  {
+    "title": "Build a local client and server",
+    "blocks": [
+      [
+        "From the browser to a handler",
+        "When you start a server, the operating system reserves a listening address and port. A client opens a connection and sends a request. Bun turns the incoming data into a Request and calls your handler. A handler is simply a function that chooses a response. A route combines a method and a path. GET /health and POST /health describe different operations.",
+        "Try the original server below in one Ubuntu terminal. The command keeps running because a listener is waiting for clients. Open a second terminal for curl. A browser on another VM has a different 127.0.0.1. On that VM, localhost is the VM itself. A successful ping only establishes a different kind of reachability. It cannot confirm that a web process is listening on your desired port."
+      ],
+      [
+        "When a browser and curl disagree",
+        "A browser origin includes scheme, host and port. A page on localhost:3000 calling localhost:4100 crosses origins. Browser cross-origin resource sharing rules, often called CORS, can prevent the page from reading a reply that curl displays. Some operations first trigger an OPTIONS preflight asking which methods or headers are allowed. CORS is a browser sharing policy. The service still needs authorization.",
+        "Debug in order. Confirm which address the server printed, then check for a listening process, then run curl -i against the exact URL, then compare browser request and response headers. A refused connection suggests no accepting listener at that address. An HTTP 404 means some server replied. If multiple apps are running, make sure it is the intended one."
+      ]
+    ],
+    "name": "One script, two roles",
+    "intro": "This lab starts a temporary server and calls it from the same process. Port 0 lets the system choose a free port. The client waits for each reply and closes the server even if a request fails. In an actual dashboard the server would remain running between users.",
+    "file": "roundtrip.ts",
+    "code": "const server = Bun.serve({\n  hostname: \"127.0.0.1\", port: 0,\n  fetch(req) {\n    const path = new URL(req.url).pathname;\n    if (path !== \"/health\") return new Response(\"Missing\", {status:404});\n    if (req.method !== \"GET\") return new Response(\"Use GET\", {status:405, headers:{Allow:\"GET\"}});\n    return Response.json({ready:true});\n  }\n});\ntry {\n  for (const path of [\"/health\", \"/missing\"]) {\n    const r = await fetch(new URL(path, server.url));\n    console.log(path, r.status, await r.text());\n  }\n} finally {\n  server.stop(true);\n}",
+    "notes": [
+      "Ask Bun to create a listener.",
+      "Keep the lab local and let the system assign an available port.",
+      "This is the server-side handler. Bun calls it for each request.",
+      "Extract the path, excluding the query.",
+      "End early when the path is unknown.",
+      "Identify a known route used with the wrong method.",
+      "Send a successful health document.",
+      "End the handler definition.",
+      "Finish the options and start listening.",
+      "Begin work that needs guaranteed cleanup.",
+      "Try one known route and one unknown route in sequence.",
+      "This fetch is the client making a real HTTP request to the assigned address.",
+      "Read either JSON or plain text as text so both cases can be inspected.",
+      "Move to the next path when one remains.",
+      "Enter cleanup on success or failure.",
+      "Stop the temporary listener and close active connections for this lab.",
+      "End the cleanup block."
+    ],
+    "output": "/health 200 {\"ready\":true} followed by /missing 404 Missing",
+    "task": "Separate a bad path from a bad method",
+    "prompt": "Add a GET /version route returning {\"version\":\"1.0\"}. Keep the health route. Include a POST /health in your client checks and read the Allow response header.",
+    "checks": [
+      "GET /version returns 200 and the expected JSON.",
+      "POST /health returns 405 and Allow is GET.",
+      "GET /missing still returns 404."
+    ],
+    "hint": "Allow both known paths before the method check. Return the version document only after validating GET. Inside try, send an extra fetch with {method:\"POST\"} and read headers.get(\"allow\"). If every new route returns 404, check the first early return.",
+    "ref": "https://bun.sh/docs/runtime/http/server"
+  },
+  {
+    "title": "Design a predictable REST API",
+    "blocks": [
+      [
+        "Identify the thing you are changing",
+        "Imagine a maintenance app that stores readings from several motors. A collection such as /readings contains many entries. A path such as /readings/7 identifies one saved record. A query like ?motor=M1&limit=10 filters the collection. Use a stable ID rather than an array position because sorting and deletion can move items.",
+        "A contract says which methods are allowed, which fields are required and how failures look. For our lab a reading has a nonnegative duration in milliseconds. Zero is meaningful. Reject numeric strings, missing fields and negative values consistently. Clients should know whether the server expects a number or accepts text. Decide how to handle unknown fields before releasing an API."
+      ],
+      [
+        "A request can succeed twice",
+        "Suppose the database commits a POST and the reply is lost. The client cannot tell whether the server saved it. Blindly retrying can create a duplicate. An idempotency key identifies one intended action across retries. A server can remember the result for that key, scoped to the caller and operation. Reusing the same key with different data should raise a conflict under this contract.",
+        "PUT replaces the desired state at a known address. Repeating a PUT with the same state can leave the same outcome. PATCH describes a partial modification. Setting speed to 700 twice has a different effect from adding 100 twice. The operation determines whether retries are safe. Use 201 and a Location header for a newly created item. Define clear error responses for a conflict, malformed input and unsupported content types."
+      ]
+    ],
+    "name": "A tiny write endpoint",
+    "intro": "This handler runs in memory. The test loop supplies JSON strings as if they came from a client. A Map stores ID and duration pairs for this process only. The synchronous check and insert are a teaching shortcut. For multiple application replicas, enforce uniqueness in shared storage and handle the conflict atomically.",
+    "file": "readings.ts",
+    "code": "const readings = new Map<string, number>();\nfunction record(id: string, body: string) {\n  let data: unknown;\n  try { data = JSON.parse(body); }\n  catch { return new Response(\"Bad JSON\", {status:400}); }\n  if (!data || typeof data !== \"object\" || !(\"ms\" in data)) return new Response(\"Missing ms\", {status:422});\n  const ms = data.ms;\n  if (typeof ms !== \"number\" || !Number.isFinite(ms) || ms < 0) return new Response(\"Bad ms\", {status:422});\n  const old = readings.get(id);\n  if (old !== undefined && old !== ms) return new Response(\"Conflict\", {status:409});\n  readings.set(id, ms);\n  return Response.json({id, ms}, {status:old === undefined ? 201 : 200});\n}\nfor (const body of ['{\"ms\":0}', '{\"ms\":0}', '{\"ms\":5}', '{}', '{']) {\n  console.log(record(\"r7\", body).status, readings.size);\n}",
+    "notes": [
+      "Create a temporary lookup table keyed by event ID.",
+      "Accept an event identifier and untrusted JSON text.",
+      "Avoid assuming that valid JSON has the expected shape.",
+      "Decode the incoming text. Invalid JSON throws here.",
+      "Report a syntax problem without exposing an internal error trace.",
+      "Require an object with a duration field. This policy uses 422 for invalid content.",
+      "Extract the field after establishing its presence.",
+      "Reject invalid values while allowing a measured zero.",
+      "Look for an earlier event with the same key.",
+      "The identifier exists with different data, so refuse to overwrite it.",
+      "Insert a new value or keep the same value on a retry.",
+      "Report whether this call created the record or repeated it.",
+      "Close the function. The Map persists across these calls.",
+      "Send five different situations for the same event identifier.",
+      "Print each status and the number of unique saved events.",
+      "End the test loop."
+    ],
+    "output": "201 1 → 200 1 → 409 1 → 422 1 → 400 1",
+    "task": "Protect the original reading",
+    "prompt": "Add a Location header to the successful response using the event ID. Add a second event r8, then replay r7 with a different duration. Check the original value after the conflict.",
+    "checks": [
+      "The first creation points to /readings/r7.",
+      "A different event raises the count to two.",
+      "An inconsistent retry returns 409 and leaves r7 at zero."
+    ],
+    "hint": "Add headers to the same options object as status. Build the path with \"/readings/\" + encodeURIComponent(id). Print readings.get(\"r7\") after the failed retry. Check for undefined explicitly because zero is a valid stored value.",
+    "ref": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods"
+  },
+  {
+    "title": "Know who is asking and what they may do",
+    "blocks": [
+      [
+        "Why login worked but the next request failed",
+        "Imagine signing in to a project dashboard. After verifying credentials the server creates a session, a record that links a temporary identifier to a user and expiry time. A Set-Cookie response header asks the browser to store an identifier. On a later matching request the browser can send a Cookie header. The backend looks up the identifier and checks its validity again.",
+        "A 200 from login and a 401 from /projects can both be correct. Check whether the cookie was issued, stored, eligible for the next domain and path, included by the client, then accepted by the server. An expired session or inconsistent session stores across replicas can break the last step. Inspect cookie names and flags without copying secret values into logs."
+      ],
+      [
+        "Permission belongs to the resource",
+        "A technician might read Plant A and have no access to Plant B. First establish identity, then load the requested project and check membership and the requested action. The server must apply that decision even if the user interface hides the button. Use 401 for missing or invalid authentication. A known user denied a permitted-to-disclose resource can receive 403. Some services deliberately return 404 to hide resource existence.",
+        "Use a maintained session library for actual login. In production, use HTTPS, Secure and HttpOnly cookies and a SameSite policy suited to the application. HttpOnly limits script access to the cookie. It does not by itself prevent unwanted authenticated requests. Use suitable CSRF controls for changes. Rotate session identifiers after authentication or privilege changes and invalidate sessions at logout. Cross-origin credentials need a deliberately allowed origin and matching server settings."
+      ]
+    ],
+    "name": "Test the decision without handling passwords",
+    "intro": "This is an authorization exercise. The user objects represent trusted results of a previous session lookup. A client must never be allowed to submit its own identity, permission list or expiry as proof. The fixed clock makes the boundary easy to check.",
+    "file": "permissions.ts",
+    "code": "type Session = { user: string; expires: number };\nconst members = new Set([\"mira\"]);\nfunction view(session: Session | null, now: number) {\n  if (!session || now >= session.expires) return 401;\n  if (!members.has(session.user)) return 403;\n  return 200;\n}\nconsole.log(view(null, 10));\nconsole.log(view({user:\"dev\", expires:20}, 10));\nconsole.log(view({user:\"mira\", expires:20}, 10));\nconsole.log(view({user:\"mira\", expires:20}, 20));",
+    "notes": [
+      "Describe a trusted session and a timestamp measured here in seconds.",
+      "Record the people who may view this one practice project.",
+      "Accept a validated identity or a missing session and a supplied clock value.",
+      "Stop when the session is missing or has reached its expiry instant.",
+      "Refuse a signed-in user without membership.",
+      "Both checks succeeded.",
+      "Close the policy function.",
+      "Test a request with no identity.",
+      "Test a valid session belonging to a nonmember.",
+      "Test an authorized user before expiry.",
+      "Test the exact moment the session expires."
+    ],
+    "output": "401 → 403 → 200 → 401",
+    "task": "Split read and delete permissions",
+    "prompt": "Add an action parameter limited to read or delete. Keep Mira as a reader. Add an operator named Asha who can read and delete. Keep the session check ahead of both permission checks.",
+    "checks": [
+      "Mira reads successfully but cannot delete.",
+      "Asha can delete only with a current session.",
+      "An expired Asha session returns 401 even for read."
+    ],
+    "hint": "Add Asha to members and create a separate set of users allowed to delete. After checking membership, refuse a delete unless that set includes the user. Test unknown users as well as both allowed identities. Keep all permission data on the server.",
+    "ref": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html"
+  },
+  {
+    "title": "Follow a request through middleware",
+    "blocks": [
+      [
+        "One request, several responsibilities",
+        "Suppose every endpoint needs a request ID and a duration. Copying those two tasks into twenty handlers leaves twenty places to fix when requirements change. Middleware wraps the handler so the same work can apply across routes. Its input typically includes the request and a function often named next. Calling next hands control to the remaining steps.",
+        "Consider a building reception desk. A visitor signs in, shows a pass and meets an engineer. On the way out the visit is recorded. A visitor without a pass never visits the engineer but the desk should still record the attempt. In code an early return ends the inner path. Outer work that already began can still run."
+      ],
+      [
+        "Order decides what you can observe",
+        "Start a request ID and timer before the authorization check if you need a record of refused calls. Place protected operations after that check. A handler should normally invoke next once or return an early response. Calling it twice can create duplicate work. Forgetting to return its result can leave the caller without a response.",
+        "A try block runs the protected operation. catch can convert an exception into a generic failure. finally is for cleanup that should happen regardless of outcome. In an async wrapper, return await next() keeps the wrapper inside try while the operation settles. Returning a pending promise without awaiting it there can let finally run before the work ends. Use a monotonic clock such as performance.now for durations. Avoid logging cookies, request bodies or secrets."
+      ]
+    ],
+    "name": "Trace the order before measuring speed",
+    "intro": "This example prints a sequence of events rather than milliseconds, so the expected output is stable. Each request gets its own array. The inner function stands in for an actual protected operation. Use the line controls to follow one successful call and one early return.",
+    "file": "pipeline.ts",
+    "code": "async function trace(allowed: boolean) {\n  const events = [\"start\"];\n  async function next() {\n    events.push(\"handler\");\n    await Bun.sleep(5);\n    events.push(\"ready\");\n    return 200;\n  }\n  try {\n    events.push(\"access\");\n    if (!allowed) return 403;\n    return await next();\n  } finally {\n    events.push(\"finish\");\n    console.log(events.join(\" → \"));\n  }\n}\nconsole.log(await trace(true));\nconsole.log(await trace(false));",
+    "notes": [
+      "Create a new request context for this demonstration.",
+      "Record entry before doing any permission work.",
+      "Define the protected operation without starting it yet.",
+      "Record that the protected code actually ran.",
+      "Simulate a small asynchronous wait without blocking other work.",
+      "Mark the moment the operation has finished waiting.",
+      "Return a success status for this simplified exercise.",
+      "Finish the inner operation definition.",
+      "Start a block that always leads through cleanup.",
+      "Record the authorization decision point.",
+      "Stop a forbidden request before it reaches the protected operation.",
+      "Wait inside try so cleanup comes after the operation settles.",
+      "Run this section whether permission was granted or refused.",
+      "Mark the end of the measured work.",
+      "Join the steps into one readable timeline.",
+      "Finish cleanup without replacing the existing return value.",
+      "Finish the outer wrapper.",
+      "Run an allowed request and print its returned status.",
+      "Run a refused request and compare the shorter path."
+    ],
+    "output": "start → access → handler → ready → finish / 200 / start → access → finish / 403",
+    "task": "Trace an unexpected failure",
+    "prompt": "Add a second boolean called fail. When it is true, throw a simulated error inside next after the delay. Add a catch before finally that records error and returns 500. Try allowed, forbidden and failing requests.",
+    "checks": [
+      "Allowed work ends in ready then finish.",
+      "A refusal has no handler event.",
+      "A failure records error then finish exactly once and returns 500."
+    ],
+    "hint": "Pass fail as an optional argument with a false default. Throw before pushing ready. Keep return await next() so the wrapper can catch the rejection. Return 500 from catch and avoid returning from finally because that could replace the original status.",
+    "ref": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/try...catch"
+  },
+  {
+    "title": "Stream readings with WebSockets",
+    "blocks": [
+      [
+        "When a dashboard needs live updates",
+        "Ten dashboards asking for a reading every second make ten requests per second even when nothing changes. Polling is simple and often fine for infrequent updates. Server-sent events are useful when updates travel from server to browser. A WebSocket is useful when both ends need to send messages repeatedly, for example when a dashboard switches between motors while receiving alerts.",
+        "In the classic HTTP/1.1 handshake the client asks to upgrade a connection. The server validates the request and can accept the upgrade. After that, messages move as frames on the open connection. A frame is a piece of protocol data. Libraries usually give your application a complete message. Open, message, error and close each describe different times in the connection’s life."
+      ],
+      [
+        "Staying correct after a disconnect",
+        "A connected socket does not prove a sensor is still sending fresh readings. Record the last event time and mark stale data. Use sequence numbers within a defined stream. A jump from 41 to 45 means you may need a replay or a fresh snapshot. Keep the last accepted sequence so a duplicate does not trigger a second alert.",
+        "A slow consumer can make an outgoing queue grow. Decide how much you can buffer. A dashboard might keep only the latest gauge value, while an audit trail needs durable recording. Reconnect with a bounded delay and some random variation so all clients do not retry simultaneously. For production, use wss, verify allowed browser origins, authenticate the connection, authorize individual subscriptions and validate message size and shape."
+      ]
+    ],
+    "name": "Send one real message over loopback",
+    "intro": "Both ends run in the same Bun process. The client requests a subscription. The server recognizes a single fixed message and replies with a sample reading. The socket closes after one reply so the command can finish. This deliberately small local example has no user accounts.",
+    "file": "live.ts",
+    "code": "const server = Bun.serve({\n  hostname:\"127.0.0.1\", port:0,\n  fetch(req, s) {\n    if (new URL(req.url).pathname === \"/live\" && s.upgrade(req)) return;\n    return new Response(\"No socket\", {status:400});\n  },\n  websocket: {\n    message(ws, message) {\n      if (message === \"subscribe:M1\") ws.send(JSON.stringify({seq:41, tempC:72}));\n      else ws.close(1008, \"Unknown subscription\");\n    }\n  }\n});\nconst socket = new WebSocket(\"ws://127.0.0.1:\" + server.port + \"/live\");\nconst timeout = setTimeout(() => socket.close(), 3000);\nsocket.onopen = () => socket.send(\"subscribe:M1\");\nsocket.onmessage = event => {\n  console.log(event.data);\n  socket.close();\n};\nsocket.onclose = event => {\n  clearTimeout(timeout);\n  console.log(\"closed\", event.code);\n  server.stop(true);\n};",
+    "notes": [
+      "Start a temporary local service.",
+      "Use a free local port and prevent direct access from other machines.",
+      "Receive an incoming HTTP request and the server instance.",
+      "Let Bun handle the successful upgrade for this one path.",
+      "Reject requests that cannot start this stream.",
+      "Finish the HTTP part of the server.",
+      "Provide callbacks for upgraded connections.",
+      "Receive a complete message from one client.",
+      "Send a known sample back to that client only.",
+      "Close unsupported subscriptions with a policy error.",
+      "End the message handler.",
+      "End WebSocket configuration.",
+      "Finish starting the listener.",
+      "Connect a client to the actual assigned port.",
+      "Bound the wait for a message in this local exercise.",
+      "Send only after the client is ready.",
+      "React when the server sends a reply.",
+      "Display the JSON text exactly as received.",
+      "End this one-message demonstration.",
+      "Finish the client message callback.",
+      "Release resources after the connection ends.",
+      "Cancel any timer that has not yet run.",
+      "Display how the connection ended.",
+      "Close the temporary server as well.",
+      "Finish the cleanup callback."
+    ],
+    "output": "{\"seq\":41,\"tempC\":72} followed by a close code. An unsupported subscription closes with 1008.",
+    "task": "Detect a missing event",
+    "prompt": "Change the server to send sequence numbers 41, 42, 42 and 45 in order for one subscription. Keep the client open until 45. Parse each incoming message and compare it with the last accepted sequence.",
+    "checks": [
+      "Accept 41 and 42 once each.",
+      "Ignore the duplicate 42.",
+      "Identify missing 43 and 44 before treating 45 as current."
+    ],
+    "hint": "Send four JSON messages in a loop inside the allowed branch. Move the client close call to the gap case. A sequence at or below last is old or duplicated. A sequence above last + 1 needs recovery. Keep the timeout as a fallback and treat the gap as a reason to request a new snapshot.",
+    "ref": "https://bun.sh/docs/runtime/http/websockets"
+  },
+  {
+    "title": "Choose a structure for sensor data",
+    "blocks": [
+      [
+        "One subject, two ways to store it",
+        "A relational table has rows and named columns. Each reading can have a unique primary key, a motor identifier, a timestamp and a temperature. A foreign key can require the referenced motor to exist in a motors table. A join looks up the motor’s current name when generating a report. Changing one motor name then updates what all reports show.",
+        "A MongoDB collection holds documents. A reading can embed a small list of tags alongside its other fields. Embedding works well for data read and changed together. References work well for shared facts that change independently. Avoid an endlessly growing array of all readings on one motor document. A separate reading per event makes retention and time-range queries easier."
+      ],
+      [
+        "What a query costs",
+        "Suppose an operator asks for the last ten readings for M1. Without a useful index a database may scan many unrelated records and sort matches. An index on motor and time can narrow that search and help provide results in order. It takes storage and must be updated during writes. Measure with the database’s query-plan tools on representative data before adding indexes.",
+        "For PostgreSQL a typical query is SELECT ms FROM readings WHERE motor = 'M1' ORDER BY taken_at DESC LIMIT 10. A corresponding MongoDB shell query is db.readings.find({motor:\"M1\"}).sort({taken_at:-1}).limit(10). In both, use a second stable sort field if timestamps can tie. Bind external values with the driver rather than building query strings from user input."
+      ]
+    ],
+    "name": "Run a relational example without setting up a server",
+    "intro": "The original PostgreSQL and MongoDB syntax above belongs in their respective clients. This additional lab uses Bun’s bundled SQLite database so you can practise inserts, filtering and sorting on your laptop today. The database lives in memory and vanishes on exit. The small integer tick stands in for a timestamp. Driver details differ between databases.",
+    "file": "query.ts",
+    "code": "import { Database } from \"bun:sqlite\";\nconst db = new Database(\":memory:\");\ntry {\n  db.run(\"CREATE TABLE readings(id INTEGER PRIMARY KEY, motor TEXT NOT NULL, tick INTEGER NOT NULL, ms INTEGER NOT NULL CHECK(ms >= 0))\");\n  const add = db.query(\"INSERT INTO readings(motor,tick,ms) VALUES(?,?,?)\");\n  add.run(\"M1\", 1, 220);\n  add.run(\"M2\", 2, 900);\n  add.run(\"M1\", 3, 180);\n  db.run(\"CREATE INDEX by_motor_time ON readings(motor, tick DESC)\");\n  const latest = db.query(\"SELECT ms FROM readings WHERE motor = ? ORDER BY tick DESC, id DESC LIMIT 1\");\n  console.log(JSON.stringify(latest.get(\"M1\")));\n} finally {\n  db.close();\n}",
+    "notes": [
+      "Import the relational database included with Bun.",
+      "Open a temporary database for this process only.",
+      "Keep cleanup guaranteed even if a query fails.",
+      "Define unique IDs, required fields and a nonnegative duration rule.",
+      "Prepare a statement whose placeholders accept separate values.",
+      "Save the first M1 reading.",
+      "Save a different motor that should be excluded by the filter.",
+      "Save a more recent reading for M1.",
+      "Create an index whose first field matches the filter and second field follows the order.",
+      "Select only the newest matching duration. The ID breaks ties.",
+      "Bind the motor name and print the single matching result.",
+      "Perform cleanup before leaving the example.",
+      "Close the connection and release the temporary database.",
+      "Finish the program."
+    ],
+    "output": "{\"ms\":180}",
+    "task": "Make a two-motor report",
+    "prompt": "Add M2 at tick 4 with a duration of 100. Write a query that returns the count and average for each motor, ordered by motor. Try an invalid negative reading separately.",
+    "checks": [
+      "M1 has two readings averaging 200.",
+      "M2 has two readings averaging 500.",
+      "A negative duration violates the check constraint."
+    ],
+    "hint": "Use SELECT motor, COUNT(*) AS n, AVG(ms) AS mean FROM readings GROUP BY motor ORDER BY motor and call .all() on the prepared statement. Try the invalid insert in its own try and catch block so the report can still run.",
+    "ref": "https://bun.sh/docs/runtime/sqlite"
+  },
+  {
+    "title": "Keep related changes together",
+    "blocks": [
+      [
+        "One connection is one conversation",
+        "A connection gives an application a session with a database. A pool maintains a reusable set of these sessions. A request borrows one, performs work and returns it. If all are busy, later requests may wait until a connection becomes free or the pool timeout expires. A leaked connection can leave every later request waiting even when the database is fast.",
+        "If an app has 3 replicas with 8 slots each, the maximum is 24 connections. A budget of 24 leaves none for a migration, maintenance work or a temporary extra replica during a rollout. Count all clients, leave headroom and measure pool wait time separately from query time. Adding slots to an overloaded database can make the queue worse."
+      ],
+      [
+        "What happens halfway through a change?",
+        "A stock transfer removes parts from shelf A and adds them to B. If the application crashes between two independent committed statements, the stock count becomes incorrect. An atomic transaction groups both changes into one outcome. BEGIN starts the unit of work. COMMIT accepts all changes. ROLLBACK cancels pending changes. Use the same borrowed session throughout, then release it in finally.",
+        "A transaction alone cannot fix every concurrency problem. Two requests can both read an old count. A guarded update subtracts only when enough stock remains and the caller checks how many rows changed. For a real transfer validate both shelf IDs, amount and authorization. Keep network calls outside the transaction where possible. A database rollback cannot recall an email or undo an external shipment."
+      ]
+    ],
+    "name": "Reproduce a failure without losing stock",
+    "intro": "This is a local SQLite demonstration of all-or-nothing updates. The transaction wrapper accepts a synchronous function. A thrown error rolls back its changes. The first transfer fails on purpose just after the debit. The second succeeds. A real PostgreSQL pool uses its own asynchronous transaction API and a checked-out client.",
+    "file": "transfer.ts",
+    "code": "import { Database } from \"bun:sqlite\";\nconst db = new Database(\":memory:\");\ndb.run(\"CREATE TABLE shelf(id TEXT PRIMARY KEY, qty INTEGER NOT NULL CHECK(qty >= 0))\");\ndb.run(\"INSERT INTO shelf VALUES ('A',10),('B',0)\");\nconst move = db.transaction((fail: boolean) => {\n  const debit = db.run(\"UPDATE shelf SET qty=qty-3 WHERE id='A' AND qty>=3\");\n  if (debit.changes !== 1) throw new Error(\"Insufficient stock\");\n  if (fail) throw new Error(\"Simulated interruption\");\n  const credit = db.run(\"UPDATE shelf SET qty=qty+3 WHERE id='B'\");\n  if (credit.changes !== 1) throw new Error(\"Missing destination\");\n});\nconst report = () => console.log(JSON.stringify(db.query(\"SELECT qty FROM shelf ORDER BY id\").all()));\ntry { move(true); }\ncatch (e) { console.log(e instanceof Error ? e.message : \"Failure\"); }\nreport();\nmove(false);\nreport();\ndb.close();",
+    "notes": [
+      "Load Bun’s local database driver.",
+      "Create a fresh database for the demonstration.",
+      "Require one row per shelf and reject negative stock.",
+      "Start with ten parts in A and none in B.",
+      "Define a transaction that will run whenever move is called.",
+      "Remove three only if the source can provide three.",
+      "An unchanged source means no transfer should occur.",
+      "Create a controlled failure after the first change.",
+      "Add three to the destination as part of the same transaction.",
+      "Roll back if the target row was missing.",
+      "Normal completion commits both changes. An exception rolls both back.",
+      "Print the counts in a predictable A then B order.",
+      "Start a transfer that will deliberately fail.",
+      "Show the reason after the wrapper has rolled back.",
+      "Verify that the partial debit did not survive.",
+      "Run a complete transfer and commit both updates.",
+      "Verify that the parts moved and the total stayed ten.",
+      "Release this short-lived practice database."
+    ],
+    "output": "Simulated interruption / [{\"qty\":10},{\"qty\":0}] / [{\"qty\":7},{\"qty\":3}]",
+    "task": "Prove the stock rule",
+    "prompt": "Run four successful-intent transfers of three parts each from the original ten. Handle a refusal without terminating the loop. Report both shelf quantities and their total after every attempt.",
+    "checks": [
+      "The first three attempts produce 7/3, 4/6 and 1/9.",
+      "The fourth is refused and leaves 1/9 unchanged.",
+      "The total is ten after every attempt."
+    ],
+    "hint": "Replace the two sample calls with a loop. Catch each error inside the loop, then call report. Use SELECT SUM(qty) AS total FROM shelf as an independent check. If a transaction throws, inspect the state only after the wrapper returns control.",
+    "ref": "https://www.postgresql.org/docs/current/tutorial-transactions.html"
+  }
+]

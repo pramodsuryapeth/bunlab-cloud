@@ -1,0 +1,372 @@
+[
+  [
+    [
+      "A callback due at 10 ms starts at 85 ms. How late is it?",
+      "75 ms",
+      "85 ms",
+      "95 ms",
+      "Subtract the requested time from the actual start."
+    ],
+    [
+      "What happens to the continuation after awaiting an already fulfilled promise?",
+      "It resumes asynchronously",
+      "It interrupts the current stack immediately",
+      "It moves to another CPU core",
+      "Promise continuations are scheduled for a later microtask."
+    ],
+    [
+      "A service parses one huge JSON document synchronously. Why do unrelated health checks wait?",
+      "The main thread is occupied with parsing",
+      "All network connections became invalid",
+      "The database must be locked",
+      "Ready callbacks cannot run on the same busy thread."
+    ],
+    [
+      "A loop repeatedly schedules more microtasks. What can suffer?",
+      "Timers waiting for the queue to drain",
+      "The spelling of variable names",
+      "Only database storage",
+      "Continuous microtasks can delay later event-loop work."
+    ],
+    [
+      "Which assertion is most suitable for a portable scheduling test?",
+      "Check the required label order",
+      "Require exactly 1.000 ms on every machine",
+      "Assume unrelated requests finish in submission order",
+      "Ordering requirements are less sensitive to machine load than exact durations."
+    ]
+  ],
+  [
+    [
+      "One sample per second is retained all day. How many arrive per device?",
+      "86400",
+      "3600",
+      "1440",
+      "There are 24 times 60 times 60 seconds per day."
+    ],
+    [
+      "A cache still references a report after a local name is cleared. What happens?",
+      "The report remains reachable",
+      "It must be reclaimed immediately",
+      "The cache loses the report automatically",
+      "Another route to the object remains."
+    ],
+    [
+      "A history stores 100 entries but memory still grows. What should you check?",
+      "Entry sizes and other retained references",
+      "Only the maximum entry count",
+      "Only the CSS theme",
+      "A count limit does not bound each payload or other storage."
+    ],
+    [
+      "Which observation gives better evidence of a leak?",
+      "Retained objects keep rising across comparable idle cycles",
+      "One busy minute uses more RAM",
+      "A single process starts cold",
+      "Repeatedly growing retained state is more informative than a transient peak."
+    ],
+    [
+      "The code finishes using a database connection. What should it do?",
+      "Explicitly return or close it appropriately",
+      "Wait for garbage collection to decide",
+      "Increase the history limit",
+      "External resources need predictable cleanup."
+    ]
+  ],
+  [
+    [
+      "A computation takes 1 ms and a new worker costs 12 ms to start. Which choice deserves testing first?",
+      "Run directly or reuse an existing worker",
+      "Start 100 new workers per job",
+      "Serialize the input ten times",
+      "Creation cost may dominate tiny tasks."
+    ],
+    [
+      "A helper must run a separate command and expose its exit status. What fits best?",
+      "Child process",
+      "Array map",
+      "A simple microtask",
+      "An executable and its exit status form a process boundary."
+    ],
+    [
+      "A worker receives a huge ordinary object on each job. What cost may dominate?",
+      "Copying or serializing the payload",
+      "Only selecting the variable name",
+      "The number of console colours",
+      "Message transport may outweigh the computation."
+    ],
+    [
+      "The parent timed out waiting for a worker. Which assumption is unsafe?",
+      "The underlying job has automatically stopped",
+      "The deadline elapsed",
+      "A reply was not observed in time",
+      "Stopping the wait alone does not stop execution."
+    ],
+    [
+      "What protects a worker pool when demand remains above capacity?",
+      "Bound its queue and define overload behaviour",
+      "Let pending work grow indefinitely",
+      "Create a second promise for every queued request",
+      "A worker limit alone does not bound queued memory."
+    ]
+  ],
+  [
+    [
+      "Jobs take 100,10,10,10 ms. With two fixed batches of two, what is the ideal elapsed time?",
+      "110 ms",
+      "65 ms",
+      "130 ms",
+      "Each pair waits for its slower job. The two batch maxima are 100 and 10."
+    ],
+    [
+      "The same jobs run with two reusable slots. What is the ideal time?",
+      "100 ms",
+      "75 ms",
+      "120 ms",
+      "One slot handles 100 while the other handles three 10 ms jobs."
+    ],
+    [
+      "Which behaviour follows a rejection in Promise.all?",
+      "The group rejects but started work may continue",
+      "Every remaining request is cancelled automatically",
+      "The group waits for every result to succeed",
+      "Rejection alone does not signal cancellation to peers."
+    ],
+    [
+      "Three application replicas increment one shared count. Which operation addresses lost updates?",
+      "An atomic increment in shared storage",
+      "A separate local variable per replica",
+      "A longer delay between read and write",
+      "The shared update must be coordinated where all writers meet."
+    ],
+    [
+      "A service starts 500 fetch calls before passing promises to a helper. What went wrong with its limit?",
+      "The calls were already started",
+      "The helper always makes requests sequential",
+      "A limit cannot apply to HTTP",
+      "Limit the act of starting work, not just collecting results."
+    ]
+  ],
+  [
+    [
+      "A reading saved at 1000 expires after 30000 ms. At what clock value does it first expire?",
+      "31000",
+      "30999",
+      "30000",
+      "Add the full age to the saved timestamp."
+    ],
+    [
+      "The stored time uses seconds but the clock returns milliseconds. What should change?",
+      "Normalize to one unit before subtraction",
+      "Subtract the raw numbers",
+      "Only rename the error message",
+      "A correct age requires comparable units."
+    ],
+    [
+      "Which dependency should generally be scoped to an individual request?",
+      "The caller’s authenticated identity",
+      "An immutable unit conversion constant",
+      "A reusable database connection pool",
+      "Sharing mutable identity across users can mix their request state."
+    ],
+    [
+      "A developer passes Date.now() at startup to represent a live clock. What is the result?",
+      "A single timestamp captured at startup",
+      "A fresh timestamp on every call",
+      "A reusable timer function",
+      "Parentheses invoke the function immediately."
+    ],
+    [
+      "Why might a fake clock pass tests while a deployed service miscalculates age?",
+      "The production and fake clocks use different time origins",
+      "The fake eliminates every integration error",
+      "Mock functions change the number type",
+      "Time systems must agree on both units and reference points."
+    ]
+  ],
+  [
+    [
+      "The API warns at 200 ms and batch at 1000. What happens for 0.5 seconds?",
+      "Only the API warns",
+      "Both warn",
+      "Neither warns",
+      "500 ms crosses only the lower threshold."
+    ],
+    [
+      "A sensor starts sending microseconds. Where should that change be handled?",
+      "Its input adapter",
+      "Every alert listener",
+      "Every user-facing string",
+      "Normalize the new unit before the shared policy."
+    ],
+    [
+      "A dashboard closes while its listener stays subscribed. What can happen?",
+      "Unwanted updates and retained state",
+      "The policy is deleted",
+      "The clock freezes",
+      "Subscriptions require a defined lifetime."
+    ],
+    [
+      "The first synchronous listener throws. What happens in the unguarded sample loop?",
+      "Later listeners may never run",
+      "Every listener is retried automatically",
+      "All messages become durable",
+      "A thrown error interrupts the loop unless handled."
+    ],
+    [
+      "A saved reading triggers a failed notification. Why avoid retrying the whole operation blindly?",
+      "The reading or notification may be duplicated",
+      "The policy becomes statically typed",
+      "The unit conversion stops working",
+      "Independent effects need their own retry and deduplication decisions."
+    ]
+  ],
+  [
+    [
+      "A blank CLI argument becomes zero under Number. What should happen first?",
+      "Reject blank input in the adapter",
+      "Treat it as a genuine reading",
+      "Save before parsing",
+      "The input layer can distinguish empty text from a real zero."
+    ],
+    [
+      "PostgreSQL replaces a file store. Which part should most directly change?",
+      "The storage implementation and startup wiring",
+      "The numeric threshold rule",
+      "The sensor’s time unit",
+      "A stable storage contract protects the business rule from this substitution."
+    ],
+    [
+      "Why classify before catching persistence failures?",
+      "Invalid data should not look like an unavailable store",
+      "All calculations require SQL",
+      "It guarantees saving succeeds",
+      "The error boundary should describe the operation that actually failed."
+    ],
+    [
+      "A CLI must exit nonzero when saving fails. Where should that decision live?",
+      "The CLI delivery layer",
+      "A shared arithmetic function",
+      "The database schema",
+      "The CLI translates application results into terminal behaviour."
+    ],
+    [
+      "A fake storage test passes. Which question still needs a real integration check?",
+      "Does the actual driver persist the intended fields?",
+      "Does the fake resolve successfully?",
+      "Does 240 exceed 200?",
+      "Real database configuration and schema behaviour are outside the fake."
+    ]
+  ],
+  [
+    [
+      "Core changes, CLI imports core and a bundle imports CLI. Is the bundle affected?",
+      "Yes, through the CLI",
+      "No, only direct imports matter",
+      "Only when docs change",
+      "Indirect consumers can inherit a changed contract."
+    ],
+    [
+      "A web-only change has no consumers in the sample. Which set is selected?",
+      "Web only",
+      "Web and core",
+      "Every package",
+      "Impact travels to consumers rather than back to unchanged dependencies."
+    ],
+    [
+      "A root test reports a nonexistent test directory. Which fact is established?",
+      "Discovery failed before the intended assertion ran",
+      "The assertion returned false",
+      "The released CLI is broken",
+      "Check command location and configuration before debugging application code."
+    ],
+    [
+      "A CLI passes source checks but its generated binary shows an old title. What should be tested?",
+      "The packaged executable and included assets",
+      "Only the README",
+      "Only the workspace count",
+      "The packaged result can include stale outputs."
+    ],
+    [
+      "Why use workspace:* for a local dependency in the practice repository?",
+      "Resolve the declared package from the local workspace",
+      "Install an unrelated global executable",
+      "Prevent the package exporting any code",
+      "The workspace protocol identifies a local dependency relationship."
+    ]
+  ],
+  [
+    [
+      "Why can Effect.succeed(readNow()) run the read immediately?",
+      "JavaScript evaluates arguments before calling succeed",
+      "The effect runtime always starts on import",
+      "Type annotations run I/O",
+      "The expression readNow() executes before its result is wrapped."
+    ],
+    [
+      "The uncached sync reader is composed once and executed twice. How often does the reader run?",
+      "Twice",
+      "Once",
+      "Never",
+      "Each execution evaluates the deferred callback again."
+    ],
+    [
+      "Validation returns an expected failure. What happens to the following success-only map?",
+      "It is skipped",
+      "It receives a fake zero",
+      "It silently turns the error into success",
+      "A failure bypasses success transformations until recovery."
+    ],
+    [
+      "What does Effect.catchAll handle in the lab?",
+      "Expected errors in the error channel",
+      "Every possible defect and interruption",
+      "Only successful readings",
+      "Expected failure handling has a specific scope."
+    ],
+    [
+      "Which value is suitable for a missing measurement display?",
+      "An explicit unknown or missing label",
+      "A made-up measured zero",
+      "An invented last reading",
+      "The UI should preserve the distinction between missing and measured values."
+    ]
+  ],
+  [
+    [
+      "A queue holds 6000 and grows by 20 per second from empty. When is it full?",
+      "300 seconds",
+      "150 seconds",
+      "600 seconds",
+      "Divide capacity by the net growth rate."
+    ],
+    [
+      "A writer stops for 300 seconds at 60 arrivals per second. How many arrive?",
+      "18000",
+      "6000",
+      "12000",
+      "Multiply the arrival rate by outage duration."
+    ],
+    [
+      "With 18000 arrivals, no processing and 6000 free slots, how many are rejected in the model?",
+      "12000",
+      "18000",
+      "6000",
+      "Subtract the retained capacity from demand."
+    ],
+    [
+      "A service promises durable acceptance. When should it acknowledge an event?",
+      "After durable storage confirms it",
+      "Immediately after adding to a volatile list",
+      "Before the request arrives",
+      "A confirmed event should survive a process restart."
+    ],
+    [
+      "A sensor reports every 10 seconds and the target is 15 seconds from change to display. How much time may remain after sampling delay in the worst phase?",
+      "About 5 seconds",
+      "The entire 15 seconds",
+      "25 seconds",
+      "A change just after a sample can wait nearly ten seconds before observation."
+    ]
+  ]
+]

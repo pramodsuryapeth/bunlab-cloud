@@ -1,0 +1,886 @@
+[
+  {
+    "title": "Preserve large event IDs",
+    "case": "Two sensors send consecutive IDs but a dashboard merges their records. JavaScript numbers have 53 bits of integer precision. Above the safe range, distinct inputs can land on the same representable number. Once a parser rounds an ID, converting the result back to text cannot recover the missing bit.",
+    "reason": "Compare the original decimal strings first. The two IDs differ by one. Converting both to Number makes this comparison true. Keep identifiers as strings across JSON and MongoDB. Use BigInt for exact integer arithmetic and convert explicitly before JSON serialization.",
+    "task": "Repeat with BigInt and with a leading zero on the first string. Which comparison preserves original formatting?",
+    "solution": "BigInt distinguishes the consecutive values but treats leading zeros as insignificant. Exact string equality preserves both identity and formatting.",
+    "expected": "true",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Convert the two strings separately and compare their rounded values.",
+      "Compare with true using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"1.1 · Preserve large event IDs\", async () => {\n  const result = Number(\"9007199254740992\") === Number(\"9007199254740993\")\n  expect(result).toEqual(true)\n})",
+    "file": "1.1.test.ts"
+  },
+  {
+    "title": "Keep zero as a valid setting",
+    "case": "An operator sets the retry count to zero. A fallback written with logical OR silently turns retries back on. Truthiness groups zero, false and empty text together. A missing-value rule should distinguish them.",
+    "reason": "Nullish coalescing selects the default only for null and undefined. Validation is a separate decision. For an environment variable first reject empty text, then parse the number, then check a nonnegative integer range.",
+    "task": "Add -1 and NaN. Would the fallback protect the retry loop?",
+    "solution": "Both survive. Apply Number.isSafeInteger and explicit bounds such as 0 through 5 after choosing a default.",
+    "expected": "[0,3,3,2]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Apply the fallback independently to each setting. Zero survives.",
+      "Compare with [0,3,3,2] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"1.2 · Keep zero as a valid setting\", async () => {\n  const result = [0,null,undefined,2].map(n=>n??3)\n  expect(result).toEqual([0,3,3,2])\n})",
+    "file": "1.2.test.ts"
+  },
+  {
+    "title": "Stop on the first broken invariant",
+    "case": "A conveyor should emit increasing sequence numbers. You only need the first gap. Sorting before inspecting would hide an out-of-order event and add unnecessary work.",
+    "reason": "Before processing index i, every earlier adjacent pair must differ by one. Stop at the first violation. A scan uses constant extra space and at most n minus one comparisons. Index zero has no predecessor.",
+    "task": "Try 41,42,42,43. Distinguish a duplicate from a forward gap.",
+    "solution": "Index 2 repeats 42. Compare the difference with zero for a duplicate, below zero for reordering and above one for missing events.",
+    "expected": "3",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Compare each item with the expected successor and return its zero-based position.",
+      "Compare with 3 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"1.3 · Stop on the first broken invariant\", async () => {\n  const result = [41,42,43,46,47].findIndex((v,i,a)=>i>0 && v!==a[i-1]!+1)\n  expect(result).toEqual(3)\n})",
+    "file": "1.3.test.ts"
+  },
+  {
+    "title": "Control closure lifetime",
+    "case": "A retry logger captures a variable outside its function. Every scheduled callback reads the same final attempt count. A closure retains access to a binding. It does not automatically take a snapshot.",
+    "reason": "Create a separate parameter for each callback. The factory below closes over one number for each item. With objects the parameter still refers to a shared object, so copy the primitive fields you need at scheduling time.",
+    "task": "Change the factory to capture one mutable object and update its attempt to 9 before calling the readers.",
+    "solution": "Every reader now sees 9. Capture a separate numeric value when the callback is created to recover the original sequence.",
+    "expected": "[1,2,3]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Make three deferred readers and invoke them after creation.",
+      "Compare with [1,2,3] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"1.4 · Control closure lifetime\", async () => {\n  const result = [1,2,3].map(n=>()=>n).map(read=>read())\n  expect(result).toEqual([1,2,3])\n})",
+    "file": "1.4.test.ts"
+  },
+  {
+    "title": "Copy the path you change",
+    "case": "A React history view changes an old reading after editing the newest one. Spreading an array copies its slots but nested objects remain shared. A mutation may also leave React with unchanged references.",
+    "reason": "Create a new outer array and replace only changed objects. Untouched records keep their original identity for cheap comparisons. For nested data repeat this along the edited path. A full deep clone copies every branch even when only one leaf changes.",
+    "task": "Save the input and compare each output reference to its original using strict equality.",
+    "solution": "The first reference matches and the second differs. Verify that the original slow row still has no flag property.",
+    "expected": "[{\"ms\":90},{\"ms\":220,\"flag\":true}]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Create a new object for the slow row and reuse the fast row.",
+      "Compare with [{\"ms\":90},{\"ms\":220,\"flag\":true}] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"1.5 · Copy the path you change\", async () => {\n  const result = [{ms:90},{ms:220}].map(r=>r.ms>=200?{...r,flag:true}:r)\n  expect(result).toEqual([{\"ms\":90},{\"ms\":220,\"flag\":true}])\n})",
+    "file": "1.5.test.ts"
+  },
+  {
+    "title": "Protect domain invariants",
+    "case": "A TypeScript interface describes a duration but a JSON parser can still deliver a negative number. Structural compatibility is checked during compilation. Runtime data arrives without those guarantees.",
+    "reason": "Place validation at the boundary and construct a value only after checking units and range. A private constructor can force typed callers through a factory. Still validate every external source because a type assertion cannot inspect the incoming bytes.",
+    "task": "Design a factory that returns a tagged error instead of silently dropping rejected rows.",
+    "solution": "Return either a success containing ms or an error containing the original index and reason. Count failures separately so filtering cannot improve a service score.",
+    "expected": "[0,25]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Keep only finite nonnegative measurements including a genuine zero.",
+      "Compare with [0,25] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"1.6 · Protect domain invariants\", async () => {\n  const result = [0,25,-1,Infinity,NaN].filter(x=>Number.isFinite(x)&&x>=0)\n  expect(result).toEqual([0,25])\n})",
+    "file": "1.6.test.ts"
+  },
+  {
+    "title": "Preserve a failure chain",
+    "case": "A dashboard says only that saving failed. The first failing operation was actually a disconnected database. Catching and replacing an error without its cause removes the evidence needed to find the broken layer.",
+    "reason": "Add operation context once per boundary. Keep the original error in cause. Narrow unknown values before reading their properties. Return a short public message and keep internal details out of client responses.",
+    "task": "Try a string as the cause. How should a logger avoid assuming every cause has a message?",
+    "solution": "Use instanceof Error before accessing message. Otherwise record a safe category and avoid logging raw input or secrets.",
+    "expected": "\"offline\"",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Wrap a known error and recover the inner message. The assertion is safe only because we just created it.",
+      "Compare with \"offline\" using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"1.7 · Preserve a failure chain\", async () => {\n  const result = (new Error(\"save\",{cause:new Error(\"offline\")}).cause as Error).message\n  expect(result).toEqual(\"offline\")\n})",
+    "file": "1.7.test.ts"
+  },
+  {
+    "title": "Choose a failure policy for fan-out",
+    "case": "An incident summary reads three sources. One times out and the other two remain useful. Promise.all rejects on the first rejection it observes while already started operations can keep running.",
+    "reason": "Use allSettled when partial results have value. Its output follows input order even if completion order differs. A call that never settles still blocks the group, so give each real request a cancellation deadline.",
+    "task": "Make the failed input mandatory for a diagnosis. Should two successes outvote it?",
+    "solution": "No. Return an incomplete result naming the required missing source. Count successes separately from satisfying the decision rule.",
+    "expected": "[\"fulfilled\",\"rejected\"]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Wait for both outcomes and inspect the discriminating status field.",
+      "Compare with [\"fulfilled\",\"rejected\"] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"1.8 · Choose a failure policy for fan-out\", async () => {\n  const result = (await Promise.allSettled([Promise.resolve(7),Promise.reject(Error(\"offline\"))])).map(r=>r.status)\n  expect(result).toEqual([\"fulfilled\",\"rejected\"])\n})",
+    "file": "1.8.test.ts"
+  },
+  {
+    "title": "Separate execution from type checking",
+    "case": "A Bun command runs a TypeScript file successfully but an invalid input reaches production. Removing type annotations and proving assignments are compatible are separate operations. An executed path also says nothing about unvisited branches.",
+    "reason": "Put strict type checking and runtime tests in separate build steps. An unsafe assertion disappears at runtime. A JSON string cast to a number can still concatenate with a fee instead of adding to it.",
+    "task": "Add a runtime guard for the parsed value and test a number, numeric string and null.",
+    "solution": "Read into unknown. Accept only a finite number if your contract is numeric. Reject the other two before computing the fee.",
+    "expected": "\"205\"",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "The compiler sees a number assertion. The runtime sees a string and joins the digits. Treat the observed result as unknown so the test can examine its real value.",
+      "Compare with \"205\" using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"2.1 · Separate execution from type checking\", async () => {\n  const result: unknown = (JSON.parse('\"20\"') as number)+5\n  expect(result).toEqual(\"205\")\n})",
+    "file": "2.1.test.ts"
+  },
+  {
+    "title": "Reason about dependency ranges",
+    "case": "An app accepts a range of library releases. A local install and a fresh CI install can select different versions if they resolve independently. A range states permission and a lockfile records a selection.",
+    "reason": "For stable versions, caret 1.4.2 allows versions from 1.4.2 up to but excluding 2.0.0. The numeric model here uses only the first component. Real resolution also needs prerelease rules and dependency constraints. Avoid comparing version strings alphabetically.",
+    "task": "Add 1.3.9. Find the incorrect acceptance and explain how to resolve it.",
+    "solution": "The major-only filter includes 1.3.9 even though it is below the minimum. Use a real semantic-version resolver such as Bun.semver.satisfies for the complete range.",
+    "expected": "[\"1.4.2\",\"1.10.0\"]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Filter this already lower-bounded fixture by major version.",
+      "Compare with [\"1.4.2\",\"1.10.0\"] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"2.2 · Reason about dependency ranges\", async () => {\n  const result = [\"1.4.2\",\"1.10.0\",\"2.0.0\"].filter(v=>Number(v.split(\".\")[0])===1)\n  expect(result).toEqual([\"1.4.2\",\"1.10.0\"])\n})",
+    "file": "2.2.test.ts"
+  },
+  {
+    "title": "Detect drift in a release",
+    "case": "A pull request changes a dependency declaration but leaves its lockfile untouched. A developer with cached packages may see a green run. A clean build must verify manifest and lockfile consistency before compiling.",
+    "reason": "Compare allowed versions with the selected version. A frozen install also checks that dependency metadata agrees. Commit the reviewed pair and pin the Bun version in CI. OS-specific binaries can still differ between runners.",
+    "task": "Try 1.4.8 and 1.5.0. Then change tilde to caret.",
+    "solution": "Tilde accepts the patch and rejects 1.5.0. Caret accepts both for this nonzero major. Rebuild from a clean lockfile-controlled install.",
+    "expected": "false",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "The tilde range stays below 1.5.0 so a later minor version is excluded.",
+      "Compare with false using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"2.3 · Detect drift in a release\", async () => {\n  const result = Bun.semver.satisfies(\"1.9.0\",\"~1.4.2\")\n  expect(result).toEqual(false)\n})",
+    "file": "2.3.test.ts"
+  },
+  {
+    "title": "Make impossible states harder to express",
+    "case": "A result with optional data and error fields permits both or neither. A discriminated union gives every outcome one explicit tag and lets the compiler narrow each branch.",
+    "reason": "Use a generic success case to preserve the original value type and a failure case carrying a reason. For a larger union, a default branch accepting never makes a forgotten variant visible during strict type checking.",
+    "task": "Add a pending variant. Why would a simple else accessing reason be unsafe?",
+    "solution": "Pending also lacks a value but has no reason. Switch on a three-way tag and handle each variant explicitly.",
+    "expected": "\"stale\"",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Read only the property available after branching on ok.",
+      "Compare with \"stale\" using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"2.4 · Make impossible states harder to express\", async () => {\n  const result = ((r:{ok:true,value:number}|{ok:false,reason:string})=>r.ok?r.value:r.reason)({ok:false,reason:\"stale\"})\n  expect(result).toEqual(\"stale\")\n})",
+    "file": "2.4.test.ts"
+  },
+  {
+    "title": "Understand module identity",
+    "case": "Two parts of a service import a singleton. A second copy of the package or a distinct module URL can produce a second instance and split counters. A module cache is scoped to a runtime and its resolved keys.",
+    "reason": "Start by comparing resolved locations. Different relative spellings can normalize to the same URL. A separate worker may still have a different cache. Share a database or pass an explicit dependency for state that must survive process boundaries.",
+    "task": "Resolve ../config.ts relative to file:///app/lib/tool.ts and compare. Does it prove shared state across workers?",
+    "solution": "It resolves to the same URL. That explains path identity only. Each isolated worker may instantiate its own module.",
+    "expected": "\"file:///app/config.ts\"",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Resolve dot segments relative to a known file URL without accessing the disk.",
+      "Compare with \"file:///app/config.ts\" using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"2.5 · Understand module identity\", async () => {\n  const result = new URL(\"./lib/../config.ts\",\"file:///app/main.ts\").href\n  expect(result).toEqual(\"file:///app/config.ts\")\n})",
+    "file": "2.5.test.ts"
+  },
+  {
+    "title": "Read characters across chunk boundaries",
+    "case": "A streaming reader splits the euro symbol across two chunks. Decoding each chunk independently produces replacement characters because UTF-8 characters can span multiple bytes.",
+    "reason": "A streaming decoder remembers incomplete byte sequences. Flush it after the final chunk so truncated input is detected. For strict imports choose fatal decoding and surface the record location. Bound buffered line lengths if a delimiter never arrives.",
+    "task": "Remove byte 172 and use a fatal decoder. What should the importer report?",
+    "solution": "The final flush rejects incomplete input. Record a decoding error for this record instead of storing corrupted content.",
+    "expected": "\"€\"",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Feed one leading byte, retain decoder state and finish with the other two bytes.",
+      "Compare with \"€\" using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"2.6 · Read characters across chunk boundaries\", async () => {\n  const result = ((d:TextDecoder)=>d.decode(Uint8Array.of(226),{stream:true})+d.decode(Uint8Array.of(130,172)))(new TextDecoder())\n  expect(result).toEqual(\"€\")\n})",
+    "file": "2.6.test.ts"
+  },
+  {
+    "title": "Validate configuration once",
+    "case": "A deployment defines PORT as blank text. Number converts an empty string to zero. A server asking for port zero can receive an unexpected dynamic port. A startup error is easier to diagnose than a healthy process on the wrong port.",
+    "reason": "Validate the text grammar before conversion and then check range. Decide explicitly if zero is allowed in tests. Keep credentials out of browser bundles and show only the invalid setting name in logs.",
+    "task": "Add a space-padded port and 0042. Decide which spelling your application accepts.",
+    "solution": "This rule rejects whitespace and accepts leading zeros. To require canonical text, compare String(Number(s)) to the original after range validation.",
+    "expected": "[\"4310\"]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Check decimal digits and the nonzero TCP port interval.",
+      "Compare with [\"4310\"] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"2.7 · Validate configuration once\", async () => {\n  const result = [\"\",\"0\",\"4310\",\"1e3\",\"65536\"].filter(s=>/^[0-9]+$/.test(s)&&+s>0&&+s<=65535)\n  expect(result).toEqual([\"4310\"])\n})",
+    "file": "2.7.test.ts"
+  },
+  {
+    "title": "Distinguish build and runtime paths",
+    "case": "A compiled CLI reads a template using the current directory. Tests pass in the source tree and fail when the binary is launched elsewhere. Build output, embedded resources and operator data have different lifetimes.",
+    "reason": "Bundle fixed assets explicitly. Resolve editable configuration from an operator-provided location. Test from an empty working directory with only release files present. A URL calculation alone cannot prove the file was actually packaged.",
+    "task": "Move the entry file under /opt/tool/dist and repeat. How would you preserve an external configuration?",
+    "solution": "The sibling now points inside dist. Accept a separate configuration path and verify startup with a missing file and a valid file.",
+    "expected": "\"/opt/tool/defaults.json\"",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Resolve a sibling resource relative to its module rather than the shell directory.",
+      "Compare with \"/opt/tool/defaults.json\" using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"2.8 · Distinguish build and runtime paths\", async () => {\n  const result = new URL(\"./defaults.json\",\"file:///opt/tool/main.js\").pathname\n  expect(result).toEqual(\"/opt/tool/defaults.json\")\n})",
+    "file": "2.8.test.ts"
+  },
+  {
+    "title": "Validate cached responses",
+    "case": "A dashboard requests the same report every five seconds. The server can attach an ETag, a label identifying a version of a representation. A client with a cached body can send If-None-Match to ask whether its copy still applies.",
+    "reason": "For a matching conditional GET the server can reply 304 with no representation body. The client reuses the earlier bytes. Compare after authorization and account for variants such as language. This single-tag example leaves out lists and weak comparison rules.",
+    "task": "A report changes from v7 to v8. What should a client with v7 receive and save?",
+    "solution": "Send a successful response containing the new body and its validator. A 304 here would incorrectly keep the old report. Test two language variants separately.",
+    "expected": "null",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Build a 304 response and inspect the absent stream.",
+      "Compare with null using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"3.1 · Validate cached responses\", async () => {\n  const result = new Response(null,{status:304,headers:{ETag:'\"v7\"'}}).body\n  expect(result).toEqual(null)\n})",
+    "file": "3.1.test.ts"
+  },
+  {
+    "title": "Prevent stale search results",
+    "case": "An operator searches for api, then api-east. The second request finishes first. Rendering every successful response makes the older result replace the more specific search.",
+    "reason": "Give requests increasing sequence numbers and commit a result only if its number still equals the most recently issued one. Cancellation can save work but a late completion still needs a guard. A sequence belongs to one search box, so independent panels need separate counters.",
+    "task": "Simulate clearing the input while both requests are pending. Why is merely clearing the displayed array insufficient?",
+    "solution": "Clearing must also advance the generation or both old callbacks can still write. Increment to 3 and reject both earlier IDs.",
+    "expected": "[\"east\"]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Simulate completion order and keep only the newest request ID.",
+      "Compare with [\"east\"] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"3.2 · Prevent stale search results\", async () => {\n  const result = [{id:2,value:\"east\"},{id:1,value:\"all\"}].filter(r=>r.id===2).map(r=>r.value)\n  expect(result).toEqual([\"east\"])\n})",
+    "file": "3.2.test.ts"
+  },
+  {
+    "title": "Design a retry-safe create operation",
+    "case": "A ticket is created but the network loses the reply. Retrying a POST may create a second ticket. An idempotency key identifies one intended operation across transport retries.",
+    "reason": "Scope the key to the authenticated caller and operation. Store the request fingerprint and outcome. Return the original outcome for identical retries and reject a changed payload under the same key. A unique database constraint handles races that a check followed by a separate insert cannot prevent.",
+    "task": "What if the first request crashed after writing the ticket but before storing the response?",
+    "solution": "Make the operation key unique on the ticket itself or couple both writes atomically. Recover the existing ticket on retry. A separate uncoordinated cache cannot guarantee this.",
+    "expected": "2",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Model two retries for one caller plus an independent request from another caller.",
+      "Compare with 2 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"3.3 · Design a retry-safe create operation\", async () => {\n  const result = new Set([\"u1:create:k7\",\"u1:create:k7\",\"u2:create:k7\"]).size\n  expect(result).toEqual(2)\n})",
+    "file": "3.3.test.ts"
+  },
+  {
+    "title": "Check ownership on every read",
+    "case": "Two students use the same lesson key. A query using only that key can reveal someone else’s notes. A valid cookie proves which account made the request. Each document still needs a scope check.",
+    "reason": "Derive the owner from the verified session. Filter on owner and key together and enforce uniqueness on the same pair. Test with deliberately identical keys in two accounts. A UI button hidden for another account cannot protect a direct API request.",
+    "task": "A tab belonging to A submits after the browser switches to B. How should a save behave?",
+    "solution": "Compare the tab’s expected identity with the current server session and return a conflict on mismatch. The server still chooses the owner. Reload before saving further changes.",
+    "expected": "1",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Select only the requested account’s document even when keys collide.",
+      "Compare with 1 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"3.4 · Check ownership on every read\", async () => {\n  const result = [{owner:\"A\",key:\"6.1\"},{owner:\"B\",key:\"6.1\"}].filter(r=>r.owner===\"B\"&&r.key===\"6.1\").length\n  expect(result).toEqual(1)\n})",
+    "file": "3.4.test.ts"
+  },
+  {
+    "title": "Trace middleware unwinding",
+    "case": "A request has an outer timer and an inner authorization gate. Measuring immediately after calling the next handler can record only the time required to create a promise. The body of that promise may still be running.",
+    "reason": "Await the inner work in a try block and record cleanup in finally. If a gate returns early, the outer cleanup still runs. Measuring the creation of a streaming Response is different from measuring when the last byte reaches a client.",
+    "task": "Make the handler reject and catch the error outside. Which event is absent and which must remain?",
+    "solution": "The handler success entry is absent. Cleanup must still append end. Preserve the original rejection so the error boundary can assign a status.",
+    "expected": "[\"start\",\"handler\",\"end\"]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Record the order before the await, after completion and inside cleanup.",
+      "Compare with [\"start\",\"handler\",\"end\"] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"3.5 · Trace middleware unwinding\", async () => {\n  const result = await (async()=>{const log=[\"start\"];try{await Promise.resolve();log.push(\"handler\")}finally{log.push(\"end\")}return log})()\n  expect(result).toEqual([\"start\",\"handler\",\"end\"])\n})",
+    "file": "3.5.test.ts"
+  },
+  {
+    "title": "Bound a live stream",
+    "case": "A monitor sends 60 updates per second while a slow tab processes 40. The queue grows by 20 each second. More buffering only delays the point where memory fills.",
+    "reason": "For current gauges keep the newest value per service and discard superseded values. For audit events use durable sequence IDs and replay because losing one event changes the record. Watch buffered bytes as well as item counts. Explicitly define what the server does when a limit is reached.",
+    "task": "How long until a 600-message buffer fills at the stated rates? What if consumption rises to 70?",
+    "solution": "At a net increase of 20 per second it takes 30 seconds from empty. With 70 consumed and 60 produced the full backlog drains in about 60 seconds.",
+    "expected": "90",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Coalesce repeated gauge updates by replacing the previous value for api.",
+      "Compare with 90 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"3.6 · Bound a live stream\", async () => {\n  const result = new Map([[\"api\",210],[\"db\",40],[\"api\",90]]).get(\"api\")\n  expect(result).toEqual(90)\n})",
+    "file": "3.6.test.ts"
+  },
+  {
+    "title": "Choose an index from the query",
+    "case": "The learning API reads one control by owner and key. A compound index beginning with owner can support that lookup and listing a single owner’s controls. The reverse order may force more work for owner-only queries.",
+    "reason": "A unique pair prevents duplicate settings without preventing different accounts from choosing the same key. Check the actual execution plan and compare examined documents with returned documents. Indexes cost storage and extra work on every write.",
+    "task": "The next screen lists the 20 most recently updated notes for one owner. Which additional index would you evaluate?",
+    "solution": "Try owner ascending followed by updated descending. Compare sort stages and examined entries on realistic data. Keep the original unique pair for correctness.",
+    "expected": "2",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Encode each pair as one key to show how pair uniqueness differs from key uniqueness.",
+      "Compare with 2 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"3.7 · Choose an index from the query\", async () => {\n  const result = new Set([[\"a\",\"note\"],[\"b\",\"note\"],[\"a\",\"note\"]].map(pair=>JSON.stringify(pair))).size\n  expect(result).toEqual(2)\n})",
+    "file": "3.7.test.ts"
+  },
+  {
+    "title": "Estimate pool pressure",
+    "case": "The service handles 120 requests each second. Each request holds a database connection for 75 ms. Some requests wait even though the database CPU looks low. A connection may be waiting for network or application work.",
+    "reason": "In a stable system average busy connections are throughput times mean hold time in seconds. Here 120 multiplied by 0.075 gives 9. Nine is an average, not a safe pool size for bursts. Measure checkout delay and tail hold times before changing limits.",
+    "task": "A remote call adds 125 ms inside the transaction. What changes and how would you investigate?",
+    "solution": "The mean becomes 24 busy connections. Move unrelated I/O outside the transaction when correctness permits. Compare checkout delay, rollback rate and database load under the same workload.",
+    "expected": "9",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Convert milliseconds to seconds before calculating mean simultaneous use.",
+      "Compare with 9 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"3.8 · Estimate pool pressure\", async () => {\n  const result = 120*75/1000\n  expect(result).toEqual(9)\n})",
+    "file": "3.8.test.ts"
+  },
+  {
+    "title": "Test properties beyond examples",
+    "case": "A percentile function passes one carefully chosen example. Another input order could produce a different answer if the implementation assumes pre-sorted data. A property describes a rule that should hold for a whole family of inputs.",
+    "reason": "A percentile of the same multiset must stay the same under reordering. Compare a real implementation with its result on reversed data. Also check it falls between minimum and maximum. A constant function can pass the first property, so combine independent checks.",
+    "task": "Create an input where a function returning the last unsorted value fails. Then test 20 increasing values.",
+    "solution": "The two arrays above end in 7 and 3. For 1 through 20 nearest-rank p95 is 19. Returning only the maximum now fails too.",
+    "expected": "true",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Apply the same nearest-rank function to opposite input orders.",
+      "Compare with true using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"4.1 · Test properties beyond examples\", async () => {\n  const result = ((p:(a:number[])=>number)=>p([3,100,7])===p([7,100,3]))(a=>[...a].sort((x,y)=>x-y)[Math.ceil(.95*a.length)-1]!)\n  expect(result).toEqual(true)\n})",
+    "file": "4.1.test.ts"
+  },
+  {
+    "title": "Isolate shared module state",
+    "case": "A module creates a counter when first loaded. Running tests in a different order changes the expected first ID. Cached modules can keep mutable values for the lifetime of a test process.",
+    "reason": "Give each test a factory that creates its own counter. Preserve sharing only within a test that needs it. Resetting a global between tests can still fail if tests overlap. Injecting an instance makes the ownership explicit.",
+    "task": "Create b as an alias of a instead. What result would reveal the accidental sharing?",
+    "solution": "The sequence becomes 1, 2, 3. Verify both independence between instances and persistence within one instance.",
+    "expected": "[1,2,1]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Invoke two independent closures and observe which increments are shared.",
+      "Compare with [1,2,1] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"4.2 · Isolate shared module state\", async () => {\n  const result = ((make:()=>()=>number)=>{const a=make(),b=make();return [a(),a(),b()]})(()=>{let n=0;return ()=>++n})\n  expect(result).toEqual([1,2,1])\n})",
+    "file": "4.2.test.ts"
+  },
+  {
+    "title": "Test a real persistence boundary",
+    "case": "An in-memory fake might accept an invalid duplicate or return rows in insertion order by accident. A database integration test should observe the actual constraint, read back data through a second operation and verify cleanup.",
+    "reason": "The PulseWatch system test writes 125 values, retains 120 and reads 30. Compute the expected window independently. Distinct target IDs must also produce distinct histories. A pure reference model below is a useful oracle for the integration test.",
+    "task": "Change retention to 20 while keeping a 30-value display. Predict both length and first ID, then test a temporary database.",
+    "solution": "The response has 20 entries and starts at 106. A slice cannot return records that were already removed. Keep another target empty.",
+    "expected": "96",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "First retain the latest 120 and then take the 30-value display window.",
+      "Compare with 96 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"4.3 · Test a real persistence boundary\", async () => {\n  const result = Array.from({length:125},(_,i)=>i+1).slice(-120).slice(-30)[0]\n  expect(result).toEqual(96)\n})",
+    "file": "4.3.test.ts"
+  },
+  {
+    "title": "Replace sleeps with observable readiness",
+    "case": "A browser test waits one second after login. It passes on a laptop and fails on a loaded runner. The real requirement is that the account is visible and the account’s protected history has arrived.",
+    "reason": "Choose a bounded wait for an observable condition. A successful page load may display an empty shell. A visible dashboard can also be showing stale data. Verify a unique fixture record and the active account. The lab models three observations without starting a browser.",
+    "task": "What if the account legitimately has no samples? Design the matching end-to-end assertion.",
+    "solution": "Seed an empty history. Wait for an authenticated account and a completed response showing an explicit empty state. Never require a fabricated row to make a test pass.",
+    "expected": "2",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Find the first snapshot meeting both parts of the fixture’s readiness rule.",
+      "Compare with 2 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"4.4 · Replace sleeps with observable readiness\", async () => {\n  const result = [{user:false,rows:0},{user:true,rows:0},{user:true,rows:1}].findIndex(s=>s.user&&s.rows>0)\n  expect(result).toEqual(2)\n})",
+    "file": "4.4.test.ts"
+  },
+  {
+    "title": "Use a deliberate mutation",
+    "case": "A test suite runs every branch of a warning rule but never exercises equality. A one-character mutation can reveal whether the assertions actually protect the requirement.",
+    "reason": "Compare the intended predicate with a temporary faulty one. Inputs that disagree are valuable regression cases. Preserve the smallest counterexample as a named test. Some mutations have identical behaviour over the allowed domain, so investigate survivors before adding redundant checks.",
+    "task": "Change the mutant to x greater than or equal to 201. Does the same counterexample work for fractional input?",
+    "solution": "For integer inputs only 200 differs. For fractional durations, values from 200 inclusive to 201 exclusive differ. Add 200.5 if fractions are allowed.",
+    "expected": "[200]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Return exactly the cases that distinguish the two predicates.",
+      "Compare with [200] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"4.5 · Use a deliberate mutation\", async () => {\n  const result = [0,199,200,201,500].filter(x=>(x>=200)!==(x>200))\n  expect(result).toEqual([200])\n})",
+    "file": "4.5.test.ts"
+  },
+  {
+    "title": "Keep a fake faithful",
+    "case": "A fake user store compares raw email strings. The application normalizes case before insertion, so the fake can allow a duplicate that production rejects. The test can pass for the wrong reason.",
+    "reason": "Run the same contract checks against the in-memory implementation and a disposable database. Check duplicate behaviour, missing keys, data shape and ordering. Keep mock call-count assertions for interactions where the number of calls is itself important.",
+    "task": "Try two separate writes at the same time against MongoDB. Which invariant should survive regardless of scheduling?",
+    "solution": "One normalized account should exist. The unique index must prevent a second insert. Assert one success and one duplicate response without assuming which request wins.",
+    "expected": "1",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Normalize both email spellings according to this application’s account policy.",
+      "Compare with 1 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"4.6 · Keep a fake faithful\", async () => {\n  const result = new Set([\" Sam@example.org \",\"sam@example.org\"].map(x=>x.trim().toLowerCase())).size\n  expect(result).toEqual(1)\n})",
+    "file": "4.6.test.ts"
+  },
+  {
+    "title": "Measure decisions that matter",
+    "case": "A dashboard approves a read only when a session is valid and ownership matches. One passing case and one failing case can cover both output branches without proving that each individual condition matters.",
+    "reason": "Hold one condition true while changing the other. This independence check detects an omitted ownership check even if line coverage stays unchanged. In a larger expression include an explicit baseline and vary exactly one cause at a time.",
+    "task": "Replace AND with OR. Which cases detect the defect? Add the both-false case.",
+    "solution": "The second and third cases now return true and expose the defect. Both false still returns false, so that case alone adds no protection against this mutation.",
+    "expected": "[true,false,false]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Evaluate a baseline followed by two single-condition changes.",
+      "Compare with [true,false,false] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"4.7 · Measure decisions that matter\", async () => {\n  const result = [[true,true],[false,true],[true,false]].map(([session,owner])=>session&&owner)\n  expect(result).toEqual([true,false,false])\n})",
+    "file": "4.7.test.ts"
+  },
+  {
+    "title": "Separate queue time from work time",
+    "case": "A report takes 950 ms end to end but the query itself takes 40 ms. Adding an index might barely move the user experience. Break the trace into non-overlapping intervals before proposing a change.",
+    "reason": "Suppose 800 ms is spent waiting for a connection and 110 ms serializing the response. These durations plus the 40 ms query account for the full request. Correlate the intervals using one request ID. Parallel spans can overlap, so summing them blindly overcounts latency.",
+    "task": "If you halve query time, what is the new total? How would you verify the connection hypothesis?",
+    "solution": "The predicted total is 930 ms with other stages fixed. Record timestamps immediately before and after checkout, then compare the distribution before and after reducing connection hold time.",
+    "expected": "800",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Subtract the known serial spans to estimate the unexplained interval.",
+      "Compare with 800 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"4.8 · Separate queue time from work time\", async () => {\n  const result = 950-40-110\n  expect(result).toEqual(800)\n})",
+    "file": "4.8.test.ts"
+  },
+  {
+    "title": "Distinguish task and microtask delays",
+    "case": "A monitoring loop uses await Promise.resolve() every few iterations and expects the UI or timer to catch up. Resuming an already resolved promise schedules a microtask. A long chain of microtasks can delay the next timer.",
+    "reason": "Run synchronous work first, then observe queued microtasks. For long CPU loops split work into bounded chunks and yield to another event-loop turn or use a worker. A timer delay is a minimum wait, so avoid tests that rely on precise millisecond timing.",
+    "task": "Queue a second microtask inside the first and return a copy of the array after the original await. Does the copy contain the nested update?",
+    "solution": "The original continuation is already queued when the nested callback is added. The immediate copy excludes that later update. A returned mutable reference can obscure the ordering.",
+    "expected": "[1,2,3]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "The current stack appends 2 before the queued callback appends 3. The continuation then sees both.",
+      "Compare with [1,2,3] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"5.1 · Distinguish task and microtask delays\", async () => {\n  const result = await (async()=>{const a=[1];queueMicrotask(()=>a.push(3));a.push(2);await Promise.resolve();return a})()\n  expect(result).toEqual([1,2,3])\n})",
+    "file": "5.1.test.ts"
+  },
+  {
+    "title": "Find a retention path",
+    "case": "A long-running collector forgets to remove cancelled subscribers. Every callback closes over its old buffer. A garbage collector can reclaim only objects no longer reachable from live roots. A growing listener registry keeps the entire chain alive.",
+    "reason": "Draw the path from process to registry to callback to buffer. Remove a listener using the same function identity used during registration. Compare memory after several equal workloads and cleanups. A temporary allocation peak alone is weak evidence of a leak.",
+    "task": "Change delete to use fn and design a start-stop test for 100 cycles.",
+    "solution": "The set becomes empty. Assert the registry returns to its baseline after every stop. Check external buffer memory separately from the JavaScript heap.",
+    "expected": "1",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "An identical-looking new function has a different identity and leaves the original registered.",
+      "Compare with 1 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"5.2 · Find a retention path\", async () => {\n  const result = (()=>{const fn=()=>1;const listeners=new Set([fn]);listeners.delete(()=>1);return listeners.size})()\n  expect(result).toEqual(1)\n})",
+    "file": "5.2.test.ts"
+  },
+  {
+    "title": "Transfer work without copying",
+    "case": "A worker receives large image buffers. Copying every frame can dominate the cost of analysis. Some structured-clone APIs let you transfer an ArrayBuffer so the sender gives up access to the original storage.",
+    "reason": "After transfer the original buffer is detached and its byte length becomes zero. Track ownership carefully because views over that storage are also affected. Use a copy when both sides require independent access. Shared memory needs separate coordination.",
+    "task": "Remove the transfer list. Predict the lengths and test whether a write to the copy changes the original.",
+    "solution": "Both lengths stay 64. The copy has independent bytes, so a write through a Uint8Array view of the copy leaves the original unchanged.",
+    "expected": "[0,64]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Transfer a 64-byte buffer and inspect both ends without creating a worker.",
+      "Compare with [0,64] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"5.3 · Transfer work without copying\", async () => {\n  const result = (()=>{const b=new ArrayBuffer(64);const c=structuredClone(b,{transfer:[b]});return [b.byteLength,c.byteLength]})()\n  expect(result).toEqual([0,64])\n})",
+    "file": "5.3.test.ts"
+  },
+  {
+    "title": "Estimate the critical path",
+    "case": "Three independent checks take 80, 120 and 200 ms. A final validation takes another 30 ms and depends on all three. Serial execution costs 430 ms. Unlimited concurrency cannot eliminate the longest dependency chain.",
+    "reason": "With sufficient resources the ideal parallel time is the longest check plus validation, or 230 ms. With two slots, scheduling order matters. Keep active work bounded when the downstream pool is small. Record actual start and end times to expose waiting.",
+    "task": "Use two slots. Compare starting 80 and 120 first with starting 200 and 120 first.",
+    "solution": "The first schedule starts 200 at 80, finishing at 310 including validation. The second starts 80 at 120, finishes both branches at 200 and completes at 230.",
+    "expected": "230",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Compute the lower bound assuming all three start together and nothing else contends.",
+      "Compare with 230 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"5.4 · Estimate the critical path\", async () => {\n  const result = Math.max(80,120,200)+30\n  expect(result).toEqual(230)\n})",
+    "file": "5.4.test.ts"
+  },
+  {
+    "title": "Inject time as a dependency",
+    "case": "A freshness test sleeps for 30 seconds and becomes unreliable on busy machines. The decision actually needs a timestamp. Pass a small clock function into the policy so the test controls time exactly.",
+    "reason": "Read the clock once for a decision. Check both lower and upper bounds. A future timestamp indicates inconsistent clocks. Keeping this logic separate lets tests cover boundary values without changing global time for other tests.",
+    "task": "Test a zero lifetime and a positive tolerance for clock skew. Document whether equality belongs to each interval.",
+    "solution": "A strict lifetime of zero accepts nothing. If the policy permits two seconds of future skew, require age at least minus two and below the configured lifetime. Keep the tolerance explicit.",
+    "expected": "[false,true,false]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Use a fixed clock to evaluate ages 30, 29 and minus one seconds.",
+      "Compare with [false,true,false] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"5.5 · Inject time as a dependency\", async () => {\n  const result = ((now:()=>number)=>[70,71,101].map(at=>{const age=now()-at;return age>=0&&age<30}))(()=>100)\n  expect(result).toEqual([false,true,false])\n})",
+    "file": "5.5.test.ts"
+  },
+  {
+    "title": "Use a state machine for recovery",
+    "case": "During an outage every caller retries. A circuit breaker can pause traffic after repeated failures and later allow a limited trial. Its state and transition rules should be visible to the team.",
+    "reason": "Closed allows normal work. Open rejects calls until a cooldown ends. Half-open admits a trial. A successful trial closes the breaker and a failed trial reopens it. The lab below models only the consecutive failure counter. Implement a separate admission rule for real traffic.",
+    "task": "With a threshold of three, determine the first opening point. Why restrict simultaneous half-open trials?",
+    "solution": "The final event creates the first streak of three. Many simultaneous trial requests would recreate the original overload. Reserve one trial slot and release it on success, failure or timeout.",
+    "expected": "3",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Reset on success and count only the uninterrupted failure streak at the end.",
+      "Compare with 3 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"5.6 · Use a state machine for recovery\", async () => {\n  const result = [false,false,true,false,false,false].reduce((n,ok)=>ok?0:n+1,0)\n  expect(result).toEqual(3)\n})",
+    "file": "5.6.test.ts"
+  },
+  {
+    "title": "Keep policy independent of delivery",
+    "case": "The same alarm must appear in a CLI, HTTP handler and React panel. Putting response objects inside the decision function forces every consumer to understand HTTP. Return a domain result and translate it at each edge.",
+    "reason": "The core receives values with explicit units. A presenter chooses a string or a transport shape. A successful request reporting a slow service can still return HTTP 200. A storage failure is a different event and needs a separate error path.",
+    "task": "Write a CLI presenter and a JSON presenter for exactly 200 ms. Where does the equality rule belong?",
+    "solution": "Both consume a single slow result computed in the domain. The CLI may print a warning and JSON can include a state field. Neither presenter should recalculate the boundary.",
+    "expected": "{\"http\":200,\"body\":{\"state\":\"slow\"}}",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Map a domain warning to a successful representation response.",
+      "Compare with {\"http\":200,\"body\":{\"state\":\"slow\"}} using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"5.7 · Keep policy independent of delivery\", async () => {\n  const result = ((state:string)=>({http:200,body:{state}}))(220>=200?\"slow\":\"ok\")\n  expect(result).toEqual({\"http\":200,\"body\":{\"state\":\"slow\"}})\n})",
+    "file": "5.7.test.ts"
+  },
+  {
+    "title": "Compute affected packages transitively",
+    "case": "A change to core affects api and web. A deployment package consumes api. Running only direct dependants misses deployment. Model edges from a changed package to its consumers and keep a visited set.",
+    "reason": "Start with core in a queue. Visit each consumer once and append unseen consumers. With adjacency lists, cost scales with the reachable packages and edges. The seen set prevents endless revisits but does not prove the dependency graph is safe to build.",
+    "task": "Add an edge from deploy to core. Does the scan finish and can you now schedule a dependency-first build?",
+    "solution": "The scan finishes because core is already present. A cycle prevents a strict dependency-first order. Detect the cycle separately and split the shared contract.",
+    "expected": "[\"core\",\"api\",\"web\",\"deploy\"]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "A Set iterator visits newly added entries and ignores duplicate insertions.",
+      "Compare with [\"core\",\"api\",\"web\",\"deploy\"] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"5.8 · Compute affected packages transitively\", async () => {\n  const result = (()=>{const edges:Record<string,string[]>={core:[\"api\",\"web\"],api:[\"deploy\"]};const seen=new Set([\"core\"]);for(const p of seen)for(const c of edges[p]??[])seen.add(c);return [...seen]})()\n  expect(result).toEqual([\"core\",\"api\",\"web\",\"deploy\"])\n})",
+    "file": "5.8.test.ts"
+  },
+  {
+    "title": "Distinguish a plan from its execution",
+    "case": "An Effect describes computation. Constructing a plan, running it twice and caching a result are three different actions. If a timestamp was read before creating the effect, every run sees that old value.",
+    "reason": "The small thunk below models deferred work with plain TypeScript. In the Phase 5 Effect lab compare Effect.succeed(read()) with Effect.sync(read). The former calls read while building the value. The latter schedules it for execution. Use a scoped resource operation when cleanup must run after interruption.",
+    "task": "Modify the supplied Effect lab to read a counter twice with both construction styles. Which result can be shared accidentally?",
+    "solution": "Eager construction captures one value, so two executions return it. Deferred execution increments twice unless the effect is explicitly cached. Check with a fresh counter for each experiment.",
+    "expected": "[0,1,2]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Capture a counter in a function, then compare construction with two executions.",
+      "Compare with [0,1,2] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"5.9 · Distinguish a plan from its execution\", async () => {\n  const result = (()=>{let n=0;const run=()=>++n;const before=n;return [before,run(),run()]})()\n  expect(result).toEqual([0,1,2])\n})",
+    "file": "5.9.test.ts"
+  },
+  {
+    "title": "Budget overload and recovery",
+    "case": "A queue accepts 120 events per second and processes 90. It has 900 free slots. Autoscaling needs 45 seconds. Waiting for a full queue before scaling guarantees dropped work under sustained load.",
+    "reason": "The queue grows by 30 per second and fills in 30 seconds. At 45 seconds the excess is 450 events. Decide which updates may be coalesced, which need durable delivery and when to reject new work. Recovery also requires spare throughput above continuing arrivals.",
+    "task": "Capacity rises to 150 per second while input stays at 120. How long to drain a full queue? What if processing capacity becomes 120?",
+    "solution": "At a net drain of 30 per second the full queue clears in 30 seconds. Equal input and processing leave the backlog unchanged. Include retries in the incoming rate.",
+    "expected": "450",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Compute accumulated excess and subtract the space available before the surge.",
+      "Compare with 450 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"5.10 · Budget overload and recovery\", async () => {\n  const result = Math.max(0,(120-90)*45-900)\n  expect(result).toEqual(450)\n})",
+    "file": "5.10.test.ts"
+  },
+  {
+    "title": "Normalize scores without overflow",
+    "case": "Two possible next tokens have logits 1000 and 999. Exponentiating either directly overflows ordinary floating-point arithmetic. The ranking is obvious but the probability calculation can produce an invalid value.",
+    "reason": "Softmax divides each exponential by the sum. Subtracting the largest logit from every score cancels a common factor. The transformed scores are 0 and minus 1. The first probability is about 0.731. This is a probability over continuations, not measured service health.",
+    "task": "Increase both logits by 50 and then divide their difference by a temperature of two. Which change affects the result?",
+    "solution": "A common shift cancels. Temperature two halves the gap and lowers the leading probability to about 0.622. Recompute after shifting to keep values finite.",
+    "expected": "731",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Evaluate the shifted distribution and round to thousandths.",
+      "Compare with 731 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"6.1 · Normalize scores without overflow\", async () => {\n  const result = Math.round(1000*Math.exp(0)/(Math.exp(0)+Math.exp(-1)))\n  expect(result).toEqual(731)\n})",
+    "file": "6.1.test.ts"
+  },
+  {
+    "title": "Pack evidence under a hard limit",
+    "case": "A request can include 100 evidence tokens. Passage A costs 70 and has estimated value 8. B and C each cost 50 with value 6. Greedy selection by individual relevance picks A and loses a more useful pair.",
+    "reason": "Compare feasible subsets. B plus C costs exactly 100 and scores 12. This is a small knapsack problem. Real retrieval should penalize duplicate passages, preserve provenance and count the actual formatted tokens. Keep a separate reserve for the answer.",
+    "task": "Reduce the budget to 90. What would change if B and C repeated the same fact?",
+    "solution": "The pair no longer fits and A wins with 8. With duplicates even the original combined value of 12 may be overstated. Count independent evidence instead.",
+    "expected": "12",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Compare the values of the feasible single passages and the pair.",
+      "Compare with 12 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"6.2 · Pack evidence under a hard limit\", async () => {\n  const result = Math.max(...[[70,8],[50,6],[50,6],[100,12]].filter(([cost])=>cost!<=100).map(([,score])=>score!))\n  expect(result).toEqual(12)\n})",
+    "file": "6.2.test.ts"
+  },
+  {
+    "title": "Design a stop rule around progress",
+    "case": "A planner repeatedly requests the same missing reading. A maximum step count bounds total attempts but still wastes repeated calls. Track what new evidence each action contributes.",
+    "reason": "Identify a call by a normalized tool name and validated arguments. Compare the result version too. Fetching the same sensor again can be useful when time or evidence changed. Enforce an overall deadline as well as an action limit and expose why the run stopped.",
+    "task": "R7 changes to R8 on the second call. Should the agent always continue? Add one stopping test.",
+    "solution": "It now has new evidence, but should still stop once the goal is satisfied or a budget is exhausted. Test that a plan with endless new IDs cannot exceed the allowed calls.",
+    "expected": "2",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Count unique action-result combinations in a three-call trace.",
+      "Compare with 2 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"6.3 · Design a stop rule around progress\", async () => {\n  const result = new Set([\"read:api:R7\",\"read:api:R7\",\"policy:api:P2\"]).size\n  expect(result).toEqual(2)\n})",
+    "file": "6.3.test.ts"
+  },
+  {
+    "title": "Correlate protocol replies",
+    "case": "An MCP client sends two requests and receives responses in reverse order. Associating responses by arrival position could attach a policy to a reading request. Carry each request ID through the round trip.",
+    "reason": "Track pending requests by ID for the lifetime of a connection. Resolve the matching promise, remove the entry and handle unknown IDs as late or unexpected. Clean up pending entries on cancellation or disconnect. Notifications have no request ID to resolve.",
+    "task": "A reply arrives after the request timed out. How can reusing its ID corrupt later work?",
+    "solution": "If a new pending request reuses the same ID, the late response could satisfy it. Use unique IDs within the connection lifecycle and discard late replies after cleanup.",
+    "expected": "\"reading\"",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Index responses by their request ID rather than array position.",
+      "Compare with \"reading\" using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"6.4 · Correlate protocol replies\", async () => {\n  const result = new Map([[8,\"policy\"],[7,\"reading\"]]).get(7)\n  expect(result).toEqual(\"reading\")\n})",
+    "file": "6.4.test.ts"
+  },
+  {
+    "title": "Validate the effect of a tool call",
+    "case": "A proposed action has a known name and valid arguments. Its result returns a different service ID. A schema check alone cannot establish that a reply belongs to this request or meets the caller’s access scope.",
+    "reason": "Validate the input, enforce permission for the exact resource, correlate the result and verify its output fields. Keep a read-only operation separate from a write. For a timed-out write, recover the previous outcome using an operation key before considering a retry.",
+    "task": "A matching response contains a negative duration. Extend the acceptance test and describe what you would return.",
+    "solution": "Require a finite nonnegative duration and the expected unit. Surface an invalid-tool-result error. Do not convert the negative duration into a healthy measurement.",
+    "expected": "1",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Accept only the reply matching both the tool request and the chosen resource.",
+      "Compare with 1 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"6.5 · Validate the effect of a tool call\", async () => {\n  const result = [{id:7,service:\"db\"},{id:8,service:\"api\"},{id:7,service:\"api\"}].filter(x=>x.id===7&&x.service===\"api\").length\n  expect(result).toEqual(1)\n})",
+    "file": "6.5.test.ts"
+  },
+  {
+    "title": "Measure retrieval and answer quality separately",
+    "case": "A support system has five labelled incidents. It retrieves the correct policy for four and explains three of those correctly. A single end-to-end accuracy number hides two different failure modes.",
+    "reason": "Retrieval hit rate is four divided by five. Correct answers conditional on successful retrieval are three divided by four. If a supported correct answer requires a retrieved policy, end-to-end success is three divided by five. Inspect the missing hit and the incorrect explanation separately.",
+    "task": "If retrieval becomes perfect and the fifth answer is correct, what are the new rates? What failure remains?",
+    "solution": "Hit rate becomes 100 percent, conditional accuracy 80 percent and supported end-to-end success 80 percent. One answer still misuses a retrieved policy.",
+    "expected": "[0.8,0.75,0.6]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Compute each ratio with the denominator appropriate to its stage.",
+      "Compare with [0.8,0.75,0.6] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"6.6 · Measure retrieval and answer quality separately\", async () => {\n  const result = [4/5,3/4,3/5]\n  expect(result).toEqual([0.8,0.75,0.6])\n})",
+    "file": "6.6.test.ts"
+  },
+  {
+    "title": "Benchmark approximate nearest neighbours",
+    "case": "A vector index returns three passages quickly. Exhaustive scoring returns a different top three. Latency alone cannot show whether the faster index loses evidence the answer needs.",
+    "reason": "Use the same query, accessible corpus and distance metric. Recall at three is the number of exact neighbours recovered divided by three. Measure many queries and report tail latency together with recall. Re-embed incompatible encoder versions or maintain separate indexes.",
+    "task": "Compute recall and test a result containing duplicate IDs. Why normalize the result list first?",
+    "solution": "Two of three exact IDs were recovered. Deduplicate before scoring so one repeated hit cannot earn multiple credits. Keep the denominator tied to the exact reference set.",
+    "expected": "2",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Compare an exact top-three list to an approximate list and count the intersection.",
+      "Compare with 2 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"6.7 · Benchmark approximate nearest neighbours\", async () => {\n  const result = [7,9,11].filter(id=>new Set([7,10,11]).has(id)).length\n  expect(result).toEqual(2)\n})",
+    "file": "6.7.test.ts"
+  },
+  {
+    "title": "Resolve memory conflicts with provenance",
+    "case": "A user prefers milliseconds in project A but seconds in B. An old global summary can accidentally override a later explicit choice. Store ownership, scope, source and version separately from the text.",
+    "reason": "Filter to authorized records before ranking candidates. Prefer an explicit project preference, then an explicit global fallback. Break ties within a scope using versions. Keep live measurements on a separate expiry policy and remove superseded summaries when a preference changes.",
+    "task": "Delete the project A preference. Should an older summary recreate it? Design a test.",
+    "solution": "Record that the preference was removed at a newer version or invalidate derived summaries. Test that an older record cannot revive it and only an allowed fallback remains.",
+    "expected": "\"ms\"",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Restrict to one project before selecting its highest preference version.",
+      "Compare with \"ms\" using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"6.8 · Resolve memory conflicts with provenance\", async () => {\n  const result = [{p:\"A\",v:1,u:\"s\"},{p:\"B\",v:4,u:\"s\"},{p:\"A\",v:2,u:\"ms\"}].filter(r=>r.p===\"A\").sort((a,b)=>b.v-a.v)[0]?.u\n  expect(result).toEqual(\"ms\")\n})",
+    "file": "6.8.test.ts"
+  },
+  {
+    "title": "Review evidence independence",
+    "case": "Three agents vote for a diagnosis. Two copied the same source. A majority vote counts repeated text as independent evidence and can amplify one outdated record. Attach source and version metadata to every claim.",
+    "reason": "Group by original source, check timestamps and compare definitions. A policy and a sensor reading serve different roles and cannot substitute for each other. A coordinator should report a conflict when valid authorities disagree. Parallelism helps only for independent tasks.",
+    "task": "Both R7 and R9 describe different time windows. Is either automatically correct? Specify the reviewer’s next step.",
+    "solution": "Match the requested interval and service first. Retrieve timestamps and definitions, then cite the applicable record. Return an unresolved result if neither matches.",
+    "expected": "2",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "Extract the record identity and count distinct sources behind three agent reports.",
+      "Compare with 2 using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"6.9 · Review evidence independence\", async () => {\n  const result = new Set([\"readerA:R7\",\"readerB:R7\",\"readerC:R9\"].map(x=>x.split(\":\")[1])).size\n  expect(result).toEqual(2)\n})",
+    "file": "6.9.test.ts"
+  },
+  {
+    "title": "Prove a fork change reaches users",
+    "case": "A fork changes a brand constant. The CLI shows the new title while the web tab still shows the old one. Finding a matching string establishes a candidate definition, not the path executed by the running binary.",
+    "reason": "Record the checked-out revision, identify the actual entry point, trace configuration precedence and rebuild the artifact being tested. Capture separate assertions for CLI output, terminal title and browser title. A skipped browser test leaves a gap even when the rest of the suite passes.",
+    "task": "In your own checkout compare git rev-parse --short HEAD with your build record. What evidence would distinguish a stale binary from a missing source change?",
+    "solution": "Record the resolved executable path and revision, rebuild from that exact tree and rerun the surface test. If only the old artifact fails, investigate build selection. If the fresh artifact fails, trace the active UI entry point and overrides.",
+    "expected": "[\"web\"]",
+    "notes": [
+      "Load Bun’s test function and its comparison helper.",
+      "Name the specific behaviour under test. The async callback also supports awaited operations.",
+      "List surfaces without a verified pass using a sample test report.",
+      "Compare with [\"web\"] using value equality. A mismatch shows expected and actual values.",
+      "Finish the test case."
+    ],
+    "code": "import { test, expect } from \"bun:test\"\ntest(\"6.10 · Prove a fork change reaches users\", async () => {\n  const result = Object.entries({cli:\"pass\",tui:\"pass\",web:\"skip\"}).filter(([,s])=>s!==\"pass\").map(([k])=>k)\n  expect(result).toEqual([\"web\"])\n})",
+    "file": "6.10.test.ts"
+  }
+]

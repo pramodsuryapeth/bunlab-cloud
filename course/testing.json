@@ -1,0 +1,391 @@
+[
+  {
+    "title": "Test one rule at a time",
+    "blocks": [
+      [
+        "Turn a sentence into a test",
+        "Imagine a conveyor monitor that should warn at 200 milliseconds or more. A developer writes greater than 200. The monitor looks fine at 80 and 400, yet the exact boundary is wrong. A unit test takes one small decision like this, gives it a known input and checks the answer. Start by saying the rule aloud. “At least” includes equality. “More than” excludes it.",
+        "A test runner discovers files such as delay.test.ts and runs the functions registered with test. The first argument is the name you will see in a failure report. The second is a function that runs the check. expect receives the actual result. A matcher such as toBe states the expected value. One test can contain several assertions, so the test count and the number of checks can differ.",
+        "Use Arrange, Act, Assert. Arrange means prepare a reading and its threshold. Act means call the function once. Assert means compare the returned value with an independently chosen answer. If a test computes its expectation with exactly the same comparison as the implementation, one mistake can appear on both sides and pass."
+      ],
+      [
+        "Pick the cases that can change your decision",
+        "Divide inputs into groups expected to behave alike. Here we have below the threshold, exactly on it, above it and invalid input. Choose a typical case in each group and values near the edges. A measured zero is valid. A negative duration, NaN or infinity cannot describe an ordinary elapsed time. Decide what your program should do with each before writing the test.",
+        "Read an assertion failure by locating the test name, expected result, received result and first relevant line in your code. If a test cannot find a file, no comparison happened yet. Check the current directory, imports and runner command before changing a business rule. Try a single case using bun test ./delay.test.ts -t \"boundary\"."
+      ]
+    ],
+    "name": "Catch an off-by-one error",
+    "intro": "The function and its tests share one file so the exercise works immediately. In an application, import the real function. Run this version first. Then replace >= with > inside the function and see which assertion reports a failure.",
+    "file": "delay.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nfunction slow(ms: number, limit = 200) {\n  if (!Number.isFinite(ms) || ms < 0) throw new Error(\"Invalid duration\");\n  return ms >= limit;\n}\ntest(\"boundary starts at 200 ms\", () => {\n  expect(slow(199)).toBe(false);\n  expect(slow(200)).toBe(true);\n  expect(slow(201)).toBe(true);\n});\ntest(\"negative time is rejected\", () => {\n  expect(() => slow(-1)).toThrow(\"Invalid duration\");\n});",
+    "notes": [
+      "Load Bun’s test registration function and its assertion helper.",
+      "Accept a numeric duration and an optional threshold that defaults to 200.",
+      "Reject impossible measurements instead of labelling them healthy.",
+      "Include the threshold itself in the warning group.",
+      "End the rule definition. Tests below can now call it.",
+      "Register a named test. The arrow function is the work the runner will execute.",
+      "Check the last whole millisecond before the warning.",
+      "Protect the exact equality case.",
+      "Confirm the next value still warns.",
+      "Close the callback and the test registration.",
+      "Keep the error case separate so its failure has a clear name.",
+      "Supply a function so the matcher can call it and observe the thrown error.",
+      "End the second test."
+    ],
+    "output": "2 passing tests. With > instead of >= the 200 ms assertion expects true but receives false.",
+    "task": "Test a configurable alarm",
+    "prompt": "A second customer wants a 350 ms threshold. Write a test using the second argument, then add cases for zero, NaN and positive infinity. Finally introduce the comparison bug in your practice copy and restore it after seeing the failure.",
+    "checks": [
+      "349, 350 and 351 produce false, true and true with limit 350.",
+      "Zero remains valid while both nonfinite examples throw.",
+      "The equality test fails with the deliberate change and passes after restoration."
+    ],
+    "hint": "Pass both arguments, for example slow(350, 350). For NaN use expect(() => slow(Number.NaN)).toThrow(). If a negative limit should be rejected too, specify that as a separate requirement and add a guard for limit before implementing it.",
+    "ref": "https://bun.sh/docs/test"
+  },
+  {
+    "title": "Test a feature through its public interface",
+    "blocks": [
+      [
+        "What is inside the module?",
+        "A shift supervisor wants a single report showing how many readings arrived, how many were slow and how many could not be used. The module receives one list and returns one report. Inside it, one helper filters invalid readings and another counts warnings. A module test can use both real helpers. Its boundary is the function other code calls.",
+        "A unit test might ask whether 200 is slow. A module test asks whether the report counts a slow item in a mixed batch. A database integration test asks whether stored values arrive correctly. Teams use different names for these levels. State which pieces are real, which are controlled and what result matters so your team can agree on the scope.",
+        "A fixture is known data prepared for a test. A good fixture is small enough to calculate by hand. For [0, 200, -1, 310], three readings are valid, two of those are slow and one is rejected. Counting only slow values would miss a bug that silently drops the valid zero."
+      ],
+      [
+        "Check data instead of object identity",
+        "Two separately created objects can contain the same fields but live at different memory locations. Use toEqual when comparing their content. Use toBe when checking a primitive value or deliberately asking whether two names refer to the same object. A test tied to an internal loop count can break even when a safe refactor returns exactly the right report.",
+        "Look for hidden state. If a report uses a counter declared outside the function, a second report may include the first shift. Call it twice with different fixtures to expose that error. If the contract promises to preserve the input, save a copy before the call and compare afterwards. Avoid clearing a shared counter in the test just to make the symptom disappear."
+      ]
+    ],
+    "name": "Build a shift report",
+    "intro": "Read the small arrays by hand before running Bun. The filter callback returns a boolean for each item. Each call builds a fresh result. This lab includes the real rule and aggregation together.",
+    "file": "report.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nconst usable = (ms: number) => Number.isFinite(ms) && ms >= 0;\nfunction report(input: number[]) {\n  const valid = input.filter(usable);\n  const slow = valid.filter(ms => ms >= 200).length;\n  return { valid: valid.length, slow, rejected: input.length - valid.length };\n}\ntest(\"mixed shift keeps zero and rejects negatives\", () => {\n  const input = [0, 200, -1, 310];\n  const before = [...input];\n  expect(report(input)).toEqual({valid:3, slow:2, rejected:1});\n  expect(input).toEqual(before);\n});\ntest(\"an empty shift starts clean\", () => {\n  expect(report([])).toEqual({valid:0, slow:0, rejected:0});\n});",
+    "notes": [
+      "Import the test helpers.",
+      "A measurement must be finite and at least zero.",
+      "Expose one entry point that accepts an array of numbers.",
+      "Keep usable readings in a new array.",
+      "Count the valid entries that reach the warning threshold.",
+      "Return one summary. The short field slow is equivalent to slow: slow.",
+      "End the public function.",
+      "Name the situation and the two rules most likely to be missed.",
+      "Arrange a realistic mix with one rejected reading.",
+      "Copy this array of primitive values for a later comparison.",
+      "Compare the complete report with manually calculated counts.",
+      "Confirm that the caller’s data was preserved.",
+      "Finish the mixed case.",
+      "Register a separate empty-input example.",
+      "Expect all counts to start at zero with no measurements.",
+      "Finish the empty case."
+    ],
+    "output": "2 passing tests. The first report has 3 valid, 2 slow and 1 rejected reading.",
+    "task": "Find a count that leaks across shifts",
+    "prompt": "Test report([210, 230]) and then report([50]) inside a single test. Add a second test for a batch containing only invalid values. In the practice copy, temporarily move the slow counter outside report and accumulate into it.",
+    "checks": [
+      "The second shift contains one valid item and zero slow ones.",
+      "Two invalid measurements give zero valid and two rejected.",
+      "The deliberate shared counter makes the consecutive-call check fail. Restoring a local count fixes it."
+    ],
+    "hint": "Store the report from each call separately. Assert the second result after the first call has happened. Use [-1, Number.NaN] for the rejected batch. When a counter is global the second result can incorrectly contain two warnings left over from the first.",
+    "ref": "https://bun.sh/docs/test"
+  },
+  {
+    "title": "Test a real HTTP boundary",
+    "blocks": [
+      [
+        "Where can working functions fail together?",
+        "A health rule returns the correct boolean in isolation. The dashboard still shows the wrong colour. The HTTP client may send ms as text, the route may read a field named latency, or the body may contain a different property than the dashboard expects. Integration tests connect real components to catch mismatches at those boundaries.",
+        "Decide how far the test should travel. Calling a handler with new Request checks how the handler reads the request. Sending a request to a listening local server also exercises URL routing, headers, response encoding and the network client. A temporary in-memory data source keeps the test independent of a live production database. State that choice so nobody assumes persistence was verified.",
+        "Test status, then media type, then content. If an error page contains HTML and you immediately parse JSON, the parser error hides the more useful status and format clues. Await the body before comparing it. A normal 400 or 404 is an HTTP response. A refused connection has no HTTP reply."
+      ],
+      [
+        "Keep the suite repeatable",
+        "Tests may run alongside other jobs. Port 0 lets the operating system choose an unused port. Read the assigned address from the returned server. Give each run its own data and clean up in finally. Test runners also offer setup and cleanup hooks such as beforeEach and afterEach. Prefer a narrow lifetime when only one case owns a resource.",
+        "An async test returns a promise. Await every operation that matters so the runner can track its completion. Starting work and forgetting to await it can let a test appear successful before its comparison happens. If a test only fails in the suite, look for shared ports, modified global settings and work left running by another case."
+      ]
+    ],
+    "name": "Check a local sensor API",
+    "intro": "This is a real loopback exchange with an in-memory handler. No external traffic is needed. The handler accepts a duration of zero and rejects missing input. The limited teaching endpoint ignores the path so the assignment can add routing.",
+    "file": "http.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nfunction handle(req: Request) {\n  const raw = new URL(req.url).searchParams.get(\"ms\");\n  const ms = Number(raw);\n  if (!raw?.trim() || !Number.isFinite(ms) || ms < 0) return Response.json({error:\"Invalid ms\"}, {status:400});\n  return Response.json({ms, slow:ms >= 200});\n}\ntest(\"client receives a valid zero and a useful error\", async () => {\n  const server = Bun.serve({hostname:\"127.0.0.1\", port:0, fetch:handle});\n  try {\n    const response = await fetch(new URL(\"/check?ms=0\", server.url));\n    expect(response.status).toBe(200);\n    expect(response.headers.get(\"content-type\")).toContain(\"application/json\");\n    expect(await response.json()).toEqual({ms:0, slow:false});\n    const bad = await fetch(new URL(\"/check\", server.url));\n    expect(bad.status).toBe(400);\n    expect(await bad.json()).toEqual({error:\"Invalid ms\"});\n  } finally {\n    server.stop(true);\n  }\n});",
+    "notes": [
+      "Load the Bun testing functions.",
+      "Define the server-side application handler.",
+      "Extract the query parameter as a string or null.",
+      "Convert the candidate to a number before applying the numeric rule.",
+      "Reject absent, blank, nonfinite and negative readings. A blank can otherwise convert to zero.",
+      "Convert the successful result into an HTTP JSON response.",
+      "End the handler.",
+      "Run an asynchronous check whose promise the test runner can wait for.",
+      "Open a temporary loopback listener on a system-selected port.",
+      "Guarantee cleanup even if an assertion interrupts the test.",
+      "Send a real local request using the assigned port.",
+      "Confirm the route accepted zero.",
+      "Allow an optional charset while verifying the media type.",
+      "Parse the response and verify that zero remained numeric.",
+      "Omit the measurement deliberately.",
+      "Require a clear client input error.",
+      "Protect the error shape that the UI depends on.",
+      "Always enter cleanup after using the server.",
+      "Stop this temporary server and close any remaining test connections.",
+      "End the cleanup block.",
+      "End the integration case."
+    ],
+    "output": "1 passing test with 5 assertions. Requests use only the temporary local listener.",
+    "task": "Catch incorrect route handling",
+    "prompt": "Before changing the handler, add a request for /wrong?ms=200 and expect 404. Run it to demonstrate the bug. Restrict the handler to /check and add two more cases for exactly 200 and a blank value.",
+    "checks": [
+      "The wrong path fails before the fix and returns 404 after it.",
+      "The correct path at 200 returns a true slow field.",
+      "A URL containing ms=%20 returns 400 and the listener closes."
+    ],
+    "hint": "Check new URL(req.url).pathname before parsing the measurement. Return a response with status 404 for unknown paths. Put extra fetch calls inside try. If the listener appears stuck after a failed assertion, confirm shutdown stayed inside finally.",
+    "ref": "https://bun.sh/docs/runtime/http/server"
+  },
+  {
+    "title": "Follow the user’s entire journey",
+    "blocks": [
+      [
+        "Choose the start and finish",
+        "For a CLI user the journey begins with a command and ends with output and an exit code. For a web user it might begin on the home page and end when a saved project opens after refresh. An end-to-end test follows the chosen path as the user experiences it. Choose a small set of high-value journeys because more moving parts create more opportunities for unrelated failures.",
+        "Imagine a branding change in a CHAI-style app. The CLI help text, terminal title, web tab, visible heading and install name can come from separate code paths. A source search cannot tell you whether the built binary actually serves the corrected page. Run the artifact you plan to release, record its version, and assert the surfaces the user sees. A terminal title test may require a pseudo-terminal because a program can behave differently when output is piped.",
+        "For a web check, wait for an observable condition such as a specific heading. A browser may finish navigation before the app fetches the project. A fixed delay wastes time on fast runs and still fails when a machine is slow. Use a deadline and capture the final URL, heading and a redacted screenshot on failure. The walkthrough shows Playwright syntax for a configured browser suite."
+      ],
+      [
+        "Separate the test runner from the program",
+        "A child process runs independently of the current test process. Its standard output carries normal results. Standard error carries diagnostics. Exit code zero conventionally reports success. A program might print the right text and still exit with an error, so check both. Reading an entire huge output synchronously can block a runner. This exercise only launches a short, controlled command.",
+        "The laboratory command below is a miniature CLI written specifically for the exercise. It is a full process test of that small command. It does not run your company binary or a browser. In your project replace the demonstration command with your own built executable and pass each argument separately. Use a temporary user configuration and ensure a failed test cannot leave an interactive application running."
+      ]
+    ],
+    "name": "Launch a CLI in a separate process",
+    "intro": "Bun starts a real second Bun process and evaluates a fixed program. The tiny CLI accepts --help. The first test checks its normal output. The second checks an unsupported option. The program text is a constant and never includes text supplied by an outside user.",
+    "file": "cli.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nconst cli = `\nconst flag = process.argv[1];\nif (flag === \"--help\") console.log(\"BunLab Monitor · usage\");\nelse { console.error(\"Unknown option\"); process.exitCode = 2; }\n`;\nfunction launch(option: string) {\n  return Bun.spawnSync([process.execPath, \"-e\", cli, \"--\", option]);\n}\ntest(\"help identifies the application\", () => {\n  const run = launch(\"--help\");\n  expect(run.exitCode).toBe(0);\n  expect(run.stdout.toString().trim()).toBe(\"BunLab Monitor · usage\");\n});\ntest(\"unsupported input uses the error stream\", () => {\n  const run = launch(\"--bad\");\n  expect(run.exitCode).toBe(2);\n  expect(run.stderr.toString()).toContain(\"Unknown option\");\n});",
+    "notes": [
+      "Import Bun’s test and assertion helpers.",
+      "Start a multiline string containing the complete practice CLI.",
+      "Inside the sample CLI, read the first argument after the inline Bun program.",
+      "Write the branded usage line to standard output for help.",
+      "Send incorrect input to the error stream and set a nonzero exit code.",
+      "End the string. The child process will run those instructions.",
+      "Create a reusable way to launch one isolated process.",
+      "Run the current Bun executable with fixed source. The double dash separates the program from its argument.",
+      "Return the child’s captured output and exit status to the tests.",
+      "Define the normal journey.",
+      "Execute the child process in help mode.",
+      "Confirm that help completed successfully.",
+      "Decode the bytes, discard the final newline and check the exact line.",
+      "Finish the success test.",
+      "Keep the failure journey separate.",
+      "Request an unsupported option.",
+      "Check the documented error status.",
+      "Verify that a person receives an actionable diagnostic.",
+      "End the second process test."
+    ],
+    "output": "2 passing tests. The second child exits with code 2 as expected, so its test passes.",
+    "task": "Protect a version command",
+    "prompt": "Add support for --version to the sample program and write a third test that checks the version text, the success exit code and the empty error stream. Then change the help title in the child only and confirm the help check fails.",
+    "checks": [
+      "The new version case prints BunLab Monitor 1.0 and exits with zero.",
+      "Passing an unsupported option still uses standard error.",
+      "The title regression is caught even when the exit code is zero."
+    ],
+    "hint": "Insert an else if branch before the unknown-option branch. Use launch(\"--version\") and compare decoded output. Restore the intended title after confirming the failure. For a real executable, use the executable path and --version without the inline program.",
+    "ref": "https://playwright.dev/docs/test-assertions"
+  },
+  {
+    "title": "Keep a fixed bug from coming back",
+    "blocks": [
+      [
+        "Reproduce the original sequence",
+        "A web app opens with the right title. After a user opens a project the old brand reappears. The initial load test passes because the defect lives in the transition. A regression is behaviour that worked before and has broken again. A regression test captures the specific sequence and expected outcome so a future change cannot quietly reintroduce it.",
+        "Start with an observation that someone else can reproduce. Record the starting page, input, action, expected title and actual title. Determine the smallest layer that can reproduce the failure reliably. If a pure function returns the wrong title, write a narrow test around it. If the correct title is calculated but overwritten during navigation, you also need a browser check after navigation settles.",
+        "Regression describes why the test exists. Unit, module, integration and end-to-end describe how much of the system it covers. A single check can be both a unit test and a regression test. Keep the requirement readable so the next engineer understands why the odd-looking case matters."
+      ],
+      [
+        "Prove the test can fail",
+        "Use a red, green, refactor cycle. Red means run the test against the broken path and inspect the failure. Green means make the smallest correction that satisfies the requirement. Refactor means improve structure while keeping the checks passing. A failure caused by an import typo gives no evidence that you reproduced the defect.",
+        "Assert only what the requirement promises. If the official title must follow a particular format, check the full string. If project names vary, use a stable example or assert the required brand prefix or suffix separately. A sweeping ban on internal package names can produce false alarms. A screenshot can be useful for a visual regression, but review its changes carefully before updating a stored baseline."
+      ]
+    ],
+    "name": "Follow a title across navigation",
+    "intro": "A small stateful object stands in for a tab. The test observes the title before and after a change. It models the title rule without starting a browser. You can reproduce the original defect by changing only the assignment inside open.",
+    "file": "title.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nfunction newTab() {\n  let title = \"BunLab\";\n  return {\n    read: () => title,\n    open(project: string) { title = project + \" · BunLab\"; },\n    home() { title = \"BunLab\"; }\n  };\n}\ntest(\"branding survives a project visit and return\", () => {\n  const tab = newTab();\n  expect(tab.read()).toBe(\"BunLab\");\n  tab.open(\"Factory\");\n  expect(tab.read()).toBe(\"Factory · BunLab\");\n  tab.home();\n  expect(tab.read()).toBe(\"BunLab\");\n});",
+    "notes": [
+      "Load the test tools.",
+      "Create a fresh model for one test.",
+      "Start on the application home page.",
+      "Expose only the actions a caller needs.",
+      "Return the current title whenever the caller asks.",
+      "Update the title when a project opens.",
+      "Restore the original title on the home page.",
+      "Finish returning the object. Its functions retain access to this instance’s title.",
+      "End the factory function.",
+      "Describe the specific sequence that once caused a bug.",
+      "Begin with isolated state.",
+      "Establish the original title as a baseline.",
+      "Trigger the previously broken transition.",
+      "Verify both the project and the brand after navigation.",
+      "Simulate returning from the project.",
+      "Check that the old project name no longer appears.",
+      "Finish this regression scenario."
+    ],
+    "output": "1 passing test with 3 title checks. Replacing the brand only inside open makes the middle check fail.",
+    "task": "Reproduce a stale project name",
+    "prompt": "Open Factory and then Warehouse without going home. Add a check that Warehouse replaces Factory completely. Temporarily change open to append the new project to the current title. Record the first wrong title and fix it.",
+    "checks": [
+      "Both project names are checked immediately after their visits.",
+      "The deliberately incorrect append behaviour is detected.",
+      "Returning home removes the project label and the restored suite passes."
+    ],
+    "hint": "Make the expected title a literal such as Warehouse · BunLab. Use tab.open(\"Warehouse\") after the Factory assertion. A correct implementation derives the next title from the selected project and the fixed brand without reusing the previous display text.",
+    "ref": "https://playwright.dev/docs/test-assertions"
+  },
+  {
+    "title": "Control outside dependencies",
+    "blocks": [
+      [
+        "What should stay real?",
+        "A monitor asks a sensor for a reading. The sensor might be offline, slow or on a network you cannot access. You still need to test the monitor’s decision. Give the monitor a reader function as an argument. Production passes a real sensor reader. A test passes a small replacement whose behaviour you control. Supplying the dependency from outside is called dependency injection.",
+        "A stub supplies a chosen response. A spy records calls. A fake implements a simplified working service such as a temporary in-memory store. A mock can have configured behaviour and a history of how it was called. Different libraries use these names slightly differently. Ask what information you need from the replacement before choosing it.",
+        "An alert sender might be billed per call. A test should verify that a retry does not send a duplicate. A display formatter may call an internal helper more often after a refactor without affecting the user. In that case check the text. A call-count assertion is most useful when the count matters to the requirement."
+      ],
+      [
+        "Failures deserve a deliberate policy",
+        "A reading of zero can mean a fast reply. A rejected promise means you did not receive a reading. A monitor that labels both healthy can hide an incident. Decide whether to retry, report unknown or surface the error. Our example returns unknown on a reader rejection. A production app should also preserve a safe diagnostic so operators can investigate.",
+        "Create replacements inside each test or reset shared state. Old call history can make isolated tests pass and a full run fail. Keep a separate integration check against the actual boundary. If the real API changes from a number to an object, an old mock returning a number can stay green even though production is broken."
+      ]
+    ],
+    "name": "Simulate a sensor without a network",
+    "intro": "The function below accepts a reader returning a promise. One test controls a successful delay. Another reader rejects immediately to simulate a timeout result. This checks the reaction to a failure. It does not measure or implement a real network deadline.",
+    "file": "reader.test.ts",
+    "code": "import { test, expect, mock } from \"bun:test\";\ntype Reader = (device: string) => Promise<number>;\nasync function inspect(read: Reader) {\n  try {\n    const ms = await read(\"M1\");\n    return ms >= 200 ? \"slow\" : \"ok\";\n  } catch {\n    return \"unknown\";\n  }\n}\ntest(\"checks M1 once\", async () => {\n  const read = mock(async (_device: string) => 230);\n  expect(await inspect(read)).toBe(\"slow\");\n  expect(read).toHaveBeenCalledWith(\"M1\");\n  expect(read).toHaveBeenCalledTimes(1);\n});\ntest(\"offline readings remain unknown\", async () => {\n  const read = mock(async () => { throw new Error(\"Timeout\"); });\n  expect(await inspect(read)).toBe(\"unknown\");\n});",
+    "notes": [
+      "Import the mock factory in addition to the assertion and runner tools.",
+      "Specify a function that receives a device ID and eventually produces a number.",
+      "Supply a reader from the outside so different tests can choose different behaviours.",
+      "Start a section that can handle reader failure.",
+      "Request one reading and wait for its promise to settle.",
+      "Convert a successful valid reading into the display label.",
+      "Enter this branch when the reader rejects or throws.",
+      "Report that the reading could not be obtained.",
+      "End error handling.",
+      "Finish the monitor logic.",
+      "This test protects the chosen device and the number of requests.",
+      "Create a local substitute returning a controlled duration while recording arguments.",
+      "Check the actual result produced by the monitor.",
+      "Verify the request went to the intended device.",
+      "Prove there was no unnecessary second read.",
+      "End the success case.",
+      "Test a failure path separately.",
+      "Simulate a rejected request immediately without waiting for a timer.",
+      "Verify that unavailable data is never reported as a successful fast reply.",
+      "Finish the error case."
+    ],
+    "output": "2 passing tests. The first checks the result, device and call count. The second checks an immediate rejection.",
+    "task": "Retry once and then stop",
+    "prompt": "Modify inspect to make at most two reads when a request throws. Build a replacement that rejects on its first call and returns 140 on its second. Also test a permanently failing reader. Preserve the no-retry behaviour on success.",
+    "checks": [
+      "A successful first call still uses exactly one read.",
+      "An initial failure followed by 140 returns ok with two calls.",
+      "Two failures return unknown with exactly two calls."
+    ],
+    "hint": "Keep a local attempts counter inside the test. In the mock increment it and throw on attempt one. In inspect, use a two-iteration loop and return immediately on a valid response. Move the unknown return after both attempts. Keep the test timeout short and avoid real network waits.",
+    "ref": "https://bun.sh/docs/test/mocks"
+  },
+  {
+    "title": "Read coverage without trusting it blindly",
+    "blocks": [
+      [
+        "What a green report can tell you",
+        "Imagine a function that returns true when a measurement reaches a limit. Calling the function once can execute its only line. Even if the test never checks the returned value, the tool can record that line as executed. Coverage tells you where execution went. Assertions tell you whether observed behaviour matched an expectation. You need both kinds of evidence.",
+        "Line coverage compares executed executable lines with the executable lines included in the report. Function coverage does a similar job for functions entered. Branch coverage, when your tooling supports it, asks which choices of a decision were taken. One compact expression may contain several behaviours on one line. Bun’s console table commonly reports functions and lines, so read the column labels before quoting a percentage.",
+        "If 18 out of 20 measured lines ran, line coverage is 90 percent. Ask what the other two lines do. Two untested lines that roll back a stock transfer may deserve more attention than ten formatting lines. Check which files were included. Some reports focus on loaded modules and can omit a feature never imported by the tests."
+      ],
+      [
+        "Measure the quality of a check",
+        "A mutation is a small, deliberate change that creates a plausible bug. Change >= to > in a temporary copy and run tests. When a relevant test fails, it caught the mutation. If the tests pass, the change survived. It might expose missing input or weak assertions. Some changes are equivalent for all valid inputs, so investigate before adding more tests.",
+        "Use mutation experiments only in a separate practice copy. Keep the intended answer fixed. Changing both rule and expectation together defeats the experiment. After restoring the original, rerun the checks and inspect the diff. A useful review note states which requirement was missing and which new test now protects it."
+      ]
+    ],
+    "name": "Find a missing boundary",
+    "intro": "Start with a passing but incomplete pair of cases. Both values are away from equality. The assignment asks you to demonstrate exactly what these checks miss. Use the provided coverage command. Test files may be excluded from a coverage report, so the lab includes a separate source file for the measured rule.",
+    "file": "coverage.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\nimport { classify } from \"./alarm\";\ntest(\"below threshold\", () => {\n  expect(classify(199)).toBe(\"ok\");\n});\ntest(\"above threshold\", () => {\n  expect(classify(201)).toBe(\"slow\");\n});",
+    "notes": [
+      "Bring in the test functions.",
+      "Load the actual rule from alarm.ts in the same practice folder.",
+      "Name the lower input group.",
+      "Require the last whole millisecond below the threshold to remain normal.",
+      "End the lower check.",
+      "Create a separate check for the greater-than group.",
+      "Verify a reading that is already over the limit.",
+      "End the upper check. There is still no equality assertion."
+    ],
+    "output": "2 passing tests. Look for alarm.ts in the coverage output. Exact percentages depend on the runtime and configuration.",
+    "task": "Make a surviving mutation fail",
+    "prompt": "Run the two tests first. Replace >= with > in alarm.ts, run again and explain why both still pass. Add a test for exactly 200 while the defect is present. Restore >= and compare outcomes.",
+    "checks": [
+      "The first two inputs pass with both operators.",
+      "The added equality test fails with > and expects slow.",
+      "After restoring >= all three tests pass, even if the coverage percentage hardly changes."
+    ],
+    "hint": "Add test(\"equality\", () => expect(classify(200)).toBe(\"slow\")). Keep your expected answer independent of the implementation. Record both the results and the coverage table. The proof is that your new assertion distinguished the two operators.",
+    "ref": "https://bun.sh/docs/test/code-coverage"
+  },
+  {
+    "title": "Debug a timeout with evidence",
+    "blocks": [
+      [
+        "Find the first missing milestone",
+        "A branding check times out after 30 seconds. That message identifies the deadline. It cannot tell you whether the server failed to start, a browser opened the wrong page or cleanup never finished. Break the journey into stages. Record the revision, Bun version, command, working directory and expected page. Keep passwords, session identifiers and request bodies out of the incident notes.",
+        "A setup hook such as beforeEach runs before the test body. If setup never finishes, your title assertion may never run. An afterEach failure can happen even after all assertions succeed. Put a short marker at entry and exit of startup, navigation, assertion and cleanup. Use elapsed time from a monotonic clock for durations. Compare the last completed stage with a passing run.",
+        "Read a stack trace from the error message into the first relevant application frame. A stack frame tells you which function and line were active. Use a breakpoint to pause just before a suspicious decision, inspect the input and step through one operation at a time. A breakpoint disturbs timing, so use timestamps as well when investigating races."
+      ],
+      [
+        "Test one explanation at a time",
+        "Suppose the server is ready and the requested project URL returns a login screen. A plausible cause is a missing test session. Compare the requested and final paths. Check response status and the presence of authentication without printing its value. Use a controlled test identity and rerun the same route. If the expected heading returns, add a check that reports this redirect before waiting for the heading.",
+        "A flaky test sometimes passes and sometimes fails on unchanged code. First reproduce the problem under the same conditions. Compare a single-case run with the full suite. Check shared ports, leftover processes, timing assumptions and state shared between tests. A retry can provide evidence about frequency. A longer timeout alone cannot establish the cause. Document the trigger, evidence, fix and preventive test."
+      ]
+    ],
+    "name": "Classify a failed run",
+    "intro": "Use a small diagnostic function on saved sample observations. The order of the checks matters. If no server was ready, looking for a heading cannot tell you much. This deterministic lab models symptoms and likely next steps. It does not claim to diagnose a specific company incident.",
+    "file": "diagnose.test.ts",
+    "code": "import { test, expect } from \"bun:test\";\ntype Trace = { ready: boolean; path: string; heading: boolean; closed: boolean };\nfunction stage(t: Trace) {\n  if (!t.ready) return \"startup\";\n  if (t.path === \"/login\") return \"session\";\n  if (!t.heading) return \"render\";\n  if (!t.closed) return \"cleanup\";\n  return \"complete\";\n}\nconst good = {ready:true, path:\"/project\", heading:true, closed:true};\ntest(\"distinguishes a redirect from missing content\", () => {\n  expect(stage({...good, path:\"/login\", heading:false})).toBe(\"session\");\n  expect(stage({...good, heading:false})).toBe(\"render\");\n});\ntest(\"checks the beginning and the end\", () => {\n  expect(stage({...good, ready:false})).toBe(\"startup\");\n  expect(stage({...good, closed:false})).toBe(\"cleanup\");\n  expect(stage(good)).toBe(\"complete\");\n});",
+    "notes": [
+      "Load the runner and comparison functions.",
+      "Name the four observations we collect for a run.",
+      "Accept one set of observations.",
+      "If the listener never became ready, start with its process logs and port.",
+      "Treat the unexpected login route as a reason to inspect the test identity.",
+      "Look at page content when navigation reached the intended area but the heading is absent.",
+      "Inspect teardown if visible assertions succeeded but the process stayed open.",
+      "All measured stages succeeded.",
+      "End the decision function.",
+      "Create an example of a complete execution.",
+      "Check two cases that could both look like a heading timeout.",
+      "Copy the baseline and change just the evidence that describes a redirect.",
+      "Keep the expected path but remove the heading.",
+      "End the two related comparisons.",
+      "Group the lifecycle checks.",
+      "A missing listener must be investigated first.",
+      "A lingering process points to cleanup after the main action.",
+      "Check the known-good baseline too.",
+      "Finish the lifecycle checks."
+    ],
+    "output": "2 passing tests with 5 assertions. Compare the session and render cases before adding another signal.",
+    "task": "Separate an error page from a missing heading",
+    "prompt": "Add an HTTP status number to Trace and set the baseline to 200. After startup succeeds, classify status 500 or above as server before inspecting the heading. Add tests for an HTTP 503 and for a failed startup with no HTTP reply. Write a short incident report in the notebook.",
+    "checks": [
+      "A 503 with a missing heading points to server.",
+      "A failed startup is still the first problem when there is no response.",
+      "The original session, render, cleanup and complete checks still pass."
+    ],
+    "hint": "Use status: number | null for a response that may not exist. Check t.status !== null before comparing to 500. Keep the startup guard first. In your report distinguish the observation from the proposed cause, then list one experiment that could disprove your explanation.",
+    "ref": "https://bun.sh/docs/test"
+  }
+]

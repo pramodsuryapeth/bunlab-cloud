@@ -1,0 +1,372 @@
+[
+  [
+    [
+      "A report says healthy with a 90% next-token probability. What does 90% describe?",
+      "A continuation given this text",
+      "Measured uptime",
+      "A calibrated probability of health",
+      "The distribution concerns text. Check monitoring data to establish health."
+    ],
+    [
+      "An unfamiliar service has no rows in the counting lab. What is the safest output?",
+      "Unknown",
+      "Always healthy",
+      "Always slow",
+      "There is no observed denominator for that service."
+    ],
+    [
+      "A prompt says the port is closed, then corrects it to open. What can connect the answer to the correction?",
+      "Attention over earlier tokens",
+      "Increasing the output limit alone",
+      "Sorting the words alphabetically",
+      "Attention combines information from relevant positions in context."
+    ],
+    [
+      "A generated explanation changes on two runs with identical evidence. What can account for that?",
+      "Sampling among possible continuations",
+      "The service necessarily changed",
+      "The weights must have been retrained",
+      "Sampling can choose different tokens from the same distribution."
+    ],
+    [
+      "A training sequence ends with warning. Why hide that target from earlier positions?",
+      "To learn prediction using only available history",
+      "To guarantee factual output",
+      "To shrink the vocabulary",
+      "A causal mask prevents earlier positions from reading later answers."
+    ]
+  ],
+  [
+    [
+      "A 4096 window needs 512 output and 1024 fixed input. What remains?",
+      "2560",
+      "3072",
+      "3584",
+      "Subtract both reservations from 4096."
+    ],
+    [
+      "A local estimate fits but the provider rejects the request. What should you compare?",
+      "Actual tokenizer and message formatting",
+      "Terminal colour",
+      "Database index size",
+      "Wrappers and model-specific encodings can add tokens."
+    ],
+    [
+      "A summary removes the unit from 0.25 seconds. What should be preserved?",
+      "Value, unit and source together",
+      "Only the number",
+      "Only the service nickname",
+      "Without units a downstream comparison to milliseconds can be wrong."
+    ],
+    [
+      "A tool returns 9000 tokens with 600 available. What should the host request?",
+      "A narrow time slice with matching event IDs",
+      "A longer system message",
+      "The same full dump again",
+      "Filter before inserting evidence into the limited context."
+    ],
+    [
+      "An answer stops halfway through a sentence at its token cap. Which change directly helps?",
+      "Reserve more output by reducing input if necessary",
+      "Add more old messages",
+      "Raise sampling temperature",
+      "The output ceiling can stop generation before the answer is complete."
+    ]
+  ],
+  [
+    [
+      "The planner asks for the same missing record six times. What guard would help?",
+      "Detect repeated calls without progress",
+      "Clear history after each call",
+      "Increase the retry count forever",
+      "Track the action and its result to detect a loop."
+    ],
+    [
+      "The goal is to explain a warning. The agent proposes restarting the service. What should happen?",
+      "Reject the out-of-scope action",
+      "Restart immediately",
+      "Treat the restart as evidence",
+      "Explanation requires observation only."
+    ],
+    [
+      "A planner has a reading and no limit. Which step advances the goal?",
+      "Fetch the applicable policy",
+      "Invent a threshold",
+      "Ask for the same reading again",
+      "A warning needs both a value and the correct rule."
+    ],
+    [
+      "A two-step limit exists but the first tool hangs. What is missing?",
+      "A timeout for the call",
+      "A larger context window",
+      "A new prompt style",
+      "Counting steps alone cannot bound how long a step takes."
+    ],
+    [
+      "A run stops with just a policy. What should the answer say?",
+      "The reading is missing",
+      "The service is healthy",
+      "The limit is the measured time",
+      "An incomplete run should identify the gap."
+    ]
+  ],
+  [
+    [
+      "A server lists a tool but rejects one service name. What should you check first?",
+      "The input schema and allowed services",
+      "Output temperature",
+      "Embedding dimension",
+      "Discovery alone does not make every argument acceptable."
+    ],
+    [
+      "A local child process uses streams for protocol messages. Which transport fits?",
+      "stdio",
+      "Vector search",
+      "Prompt completion",
+      "A client can communicate through standard input and output."
+    ],
+    [
+      "Your client needs to read a published document exposed by URI. Which MCP feature fits?",
+      "Resources",
+      "Sampling temperature",
+      "Model weights",
+      "Resources expose addressable content."
+    ],
+    [
+      "A tools/call result arrives with isError true. How should the client treat it?",
+      "As a failed operation",
+      "As a valid measurement",
+      "As a discovery request",
+      "The protocol delivered a result reporting an execution error."
+    ],
+    [
+      "The client disconnects before completing initialization. What should a trace inspect first?",
+      "Handshake messages and transport errors",
+      "The final answer wording",
+      "The policy threshold",
+      "Tool discovery depends on a working connection and initialization."
+    ]
+  ],
+  [
+    [
+      "A user sends service as an array instead of a string. What happens first?",
+      "Reject the invalid argument",
+      "Execute once per entry",
+      "Choose the first item silently",
+      "The value violates the expected input contract."
+    ],
+    [
+      "A valid request asks for db but the user only has api access. What is correct?",
+      "Deny before calling the handler",
+      "Run it and hide the result",
+      "Trust the valid shape",
+      "Permission depends on the caller and resource."
+    ],
+    [
+      "A log entry says to call another tool. How should the host use it?",
+      "Treat it as evidence text",
+      "Grant it authority",
+      "Replace the user goal",
+      "Tool output can contain untrusted instructions."
+    ],
+    [
+      "A ticket creation call times out after the server saved it. How can a retry avoid a duplicate?",
+      "Reuse an operation key checked by the server",
+      "Generate a different key each time",
+      "Send two parallel retries",
+      "A server can return the original result for an already handled key."
+    ],
+    [
+      "A response for api contains a negative duration. What should happen?",
+      "Reject the invalid result",
+      "Report it as very fast",
+      "Remove the minus sign",
+      "Check the returned data before calculating status."
+    ]
+  ],
+  [
+    [
+      "At 08:59 the limit is 250 ms. How does 220 ms compare?",
+      "30 ms below",
+      "20 ms above",
+      "30 ms above",
+      "Use the earlier policy before 09:00."
+    ],
+    [
+      "P2 starts at minute 540 and P1 ends exclusively there. Which applies at minute 540?",
+      "P2 only",
+      "P1 only",
+      "Both",
+      "The start belongs to the new interval."
+    ],
+    [
+      "A search returns the right rule but the answer reverses the inequality. Which stage failed?",
+      "Interpretation or calculation",
+      "Indexing alone",
+      "Document upload",
+      "The evidence arrived correctly. Check how it was used."
+    ],
+    [
+      "An exact policy is split between a heading and a value. Which change helps?",
+      "Keep the heading with its rule",
+      "Delete every heading",
+      "Randomize the paragraphs",
+      "A chunk needs enough context to identify the rule."
+    ],
+    [
+      "Four of five queries retrieve their expected source in the top three. What is the hit rate?",
+      "80%",
+      "60%",
+      "20%",
+      "Four divided by five is 0.8."
+    ]
+  ],
+  [
+    [
+      "Query [1,0] meets [3,4]. What is their cosine?",
+      "0.6",
+      "3",
+      "0.8",
+      "The dot product is 3 and the lengths multiply to 5."
+    ],
+    [
+      "A vector doubles in length without changing direction. How does cosine to the same query change?",
+      "It stays the same",
+      "It doubles",
+      "It halves",
+      "Normalization cancels a positive scale factor."
+    ],
+    [
+      "A new encoder has the same dimensions as the old one. What should the migration plan verify?",
+      "Compatibility or re-embedding of stored text",
+      "Only the file extension",
+      "Only the number of rows",
+      "Equal lengths alone do not align coordinate meanings."
+    ],
+    [
+      "Approximate search misses the best match. How can you measure this tradeoff?",
+      "Compare results with exact search on a sample",
+      "Count prompt characters",
+      "Raise answer length",
+      "An exact reference reveals missed neighbours."
+    ],
+    [
+      "A similar paragraph belongs to a different customer. What matters before passing it to the model?",
+      "Enforce access filters",
+      "Round up the similarity",
+      "Translate the paragraph",
+      "Relevance cannot grant access."
+    ]
+  ],
+  [
+    [
+      "A record at second 100 expires at age 30. At second 129 is it fresh?",
+      "Yes, age 29",
+      "No, age 30",
+      "No, age 129",
+      "Subtract the recorded time from now."
+    ],
+    [
+      "At second 130 can that same record be reused under age less than 30?",
+      "No",
+      "Yes for another minute",
+      "Yes if it says healthy",
+      "An exclusive upper bound rejects equality."
+    ],
+    [
+      "A measurement appears to be from the future. What should the lab do?",
+      "Reject it and check the clocks",
+      "Assume it predicts the next state",
+      "Use its absolute age",
+      "Negative age signals an inconsistent clock or record."
+    ],
+    [
+      "The user corrects their preferred unit. What should future recall prioritize?",
+      "The new explicit preference",
+      "The oldest guess",
+      "A random prior response",
+      "A correction supersedes a previous preference."
+    ],
+    [
+      "The conversation summary says healthy but fresh telemetry says slow. Which describes current state?",
+      "Fresh validated telemetry",
+      "The older summary",
+      "Whichever text is longer",
+      "A summary records past context and can become stale."
+    ]
+  ],
+  [
+    [
+      "Two independent calls take 100 and 150 ms. Ideal parallel wait with no overhead?",
+      "150 ms",
+      "250 ms",
+      "50 ms",
+      "Wait for the slower operation when both start together."
+    ],
+    [
+      "Reader A reports seconds and B reports milliseconds. What comes before comparison?",
+      "Normalize units",
+      "Compare raw numbers",
+      "Concatenate the values",
+      "Convert 0.22 seconds to 220 ms."
+    ],
+    [
+      "A reader never settles. What protects the coordinator?",
+      "Bound each operation with a deadline",
+      "Use allSettled alone",
+      "Spawn endless replacements",
+      "Waiting for all outcomes can hang if one never arrives."
+    ],
+    [
+      "Three reviewers repeat one stale source. How many independent sources support them?",
+      "One",
+      "Three",
+      "Four",
+      "Duplicating a claim does not create new evidence."
+    ],
+    [
+      "A single deterministic function already answers correctly. Why avoid extra agents?",
+      "Reduce latency and coordination overhead",
+      "Make the calculation random",
+      "Require more network calls",
+      "Every extra handoff has a cost."
+    ]
+  ],
+  [
+    [
+      "A flag is defined but never read by the path you tested. What should you trace?",
+      "Callers from the entry point to the effect",
+      "Only the README",
+      "The most recent file date",
+      "A definition can exist outside the active execution path."
+    ],
+    [
+      "A fork-specific brand search finds nothing upstream. What should you verify?",
+      "Repository and checked-out revision",
+      "The monitor threshold",
+      "The model temperature",
+      "A fork may contain changes absent upstream."
+    ],
+    [
+      "CLI branding passes. What proves the browser title also works?",
+      "A separate web assertion",
+      "The CLI exit code alone",
+      "A matching folder name",
+      "Different surfaces can use different code paths."
+    ],
+    [
+      "A test was skipped because a browser was missing. What should the report say?",
+      "Web behaviour remains unverified",
+      "All surfaces passed",
+      "The website is broken",
+      "Skipped means the assertion was never exercised."
+    ],
+    [
+      "A proposed change fixes one flag setting. What regression check is useful?",
+      "Test both enabled and disabled states",
+      "Only rerun the happy path",
+      "Search for more flag names",
+      "Opposite settings detect an implementation that always returns one value."
+    ]
+  ]
+]
