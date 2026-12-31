@@ -1,0 +1,11 @@
+{
+  "framework":"container",
+  "daemons":{
+    "monitor":{
+      "root":"./",
+      "entrypoint":"Dockerfile.vercel",
+      "command":["bun","run","worker.ts"],
+      "instances":{"iad1":1}
+    }
+  }
+}

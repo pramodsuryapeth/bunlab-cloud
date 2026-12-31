@@ -1,0 +1,21 @@
+import ai from "./course/ai.json"
+import aiCases from "./course/aiCases.json"
+import advanced from "./course/advanced.json"
+import engineeringCases from "./course/advancedCases.json"
+import workspaceDemo from "./course/workspaceDemo.json"
+import testing from "./course/testing.json"
+import testCases from "./course/testingCases.json"
+import backend from "./course/backend.json"
+import cases from "./course/cases.json"
+import exercises from "./course/exercises.js"
+import data from "./course/data.json"
+import bank from "./course/bank.json"
+import notes from "./course/notes.json"
+import extra from "./course/p2.json"
+import deep from "./course/deep.js"
+import steps from "./course/pulse/steps"
+import projectFiles from "./course/pulse/files.json"
+import master from "./course/master.json"
+const pack={ai,aiCases,advanced,engineeringCases,workspaceDemo,testing,testCases,backend,cases,exercises,data,bank,notes,extra,deep,steps,projectFiles,master}
+if (pack.data.flatMap(p=>p.items).length!==master.length || master.length!==52) throw Error("Missing master content")
+await Bun.write("catalog.json",JSON.stringify(pack))

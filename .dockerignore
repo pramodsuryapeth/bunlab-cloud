@@ -1,0 +1,7 @@
+.git
+.env*
+node_modules
+netlify-dist
+ui.js
+public/course.js
+catalog.json

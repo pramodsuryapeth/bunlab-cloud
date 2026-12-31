@@ -1,0 +1,20 @@
+{
+  "private": true,
+  "dependencies": {
+    "lucide-react": "0.468.0",
+    "mongodb": "6",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/bun": "latest",
+    "@types/react": "19",
+    "@types/react-dom": "19"
+  },
+  "scripts": {
+    "check": "tsc --noEmit --strict --skipLibCheck --target esnext --module preserve --moduleResolution bundler --jsx react-jsx *.ts *.tsx master/*.ts",
+    "build": "bun build client.tsx --target browser --outfile ui.js && bun build course/app.jsx --target browser --outfile public/course.js && bun run catalog.js",
+    "start": "bun run build && bun run server.ts"
+  }
+}

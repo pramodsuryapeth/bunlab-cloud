@@ -1,0 +1,5 @@
+[build]
+  command = "bun install --frozen-lockfile && bun run build && node netlify-build.mjs"
+  publish = "netlify-dist"
+[build.environment]
+  BUN_VERSION = "1.5.0"
