@@ -89,6 +89,10 @@ test("attempt limit, resend rotation, expiration, concurrency and mail failure",
     const last=(await (await v.start(email,"hash")).json()).challenge
     await requests.updateOne({email},{$set:{expires:new Date(0)}})
     expect(await v.finish(email,last,code,false)).toBeInstanceOf(Response)
+    for(let i=0;i<7;i++){
+      const send=await v.start("student+"+i+"@gmail.com","hash")
+      expect(send.status).toBe(i<6?202:429)
+    }
     const down=await verification(db,async()=>{throw Error("SMTP failure")})
     expect((await down.start("other@example.org","hash")).status).toBe(503)
     expect(await requests.countDocuments({email:"other@example.org"})).toBe(0)

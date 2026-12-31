@@ -11,6 +11,15 @@ const proof = (id:string,code:string) => createHmac("sha256",id).update(code).di
 const fail = (status:number,message:string) => Response.json({message},{status,headers:{"Cache-Control":"no-store"}})
 
 export async function verification(db:Db, deliver=sendCode) {
+  const limits=db.collection<{_id:string,count:number,expires:Date}>("signupMailLimits")
+  await limits.createIndex({expires:1},{expireAfterSeconds:0})
+  async function reserve(bucket:string,max:number,now:number){
+    const hour=Math.floor(now/3600000)
+    const record=await limits.findOneAndUpdate({_id:hour+":"+bucket},
+      {$inc:{count:1},$setOnInsert:{expires:new Date((hour+1)*3600000)}},
+      {upsert:true,returnDocument:"after"})
+    return !!record && record.count<=max
+  }
   const pending = db.collection<Pending>("pendingSignups")
   await pending.createIndex({email:1},{unique:true})
   await pending.createIndex({expires:1},{expireAfterSeconds:0})
@@ -33,6 +42,14 @@ export async function verification(db:Db, deliver=sendCode) {
     } catch(e) {
       if (e instanceof MongoServerError && e.code===11000) return wait()
       throw e
+    }
+    // Count deliveries across all containers, including resends and Gmail aliases.
+    const [local,domain]=email.split("@")
+    const mailbox=domain==="gmail.com" || domain==="googlemail.com"
+      ? local.split("+")[0].replaceAll(".","")+"@gmail.com" : email
+    if (!await reserve(key(mailbox),6,now) || !await reserve("total",60,now)){
+      await pending.deleteOne({email,challenge:record.challenge})
+      return fail(429,"Email limit reached. Please try again in an hour.")
     }
     try { await deliver(email,code) } catch {
       await pending.deleteOne({email,challenge:record.challenge})

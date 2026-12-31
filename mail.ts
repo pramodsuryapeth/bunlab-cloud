@@ -24,7 +24,8 @@ export function verificationMessage(code:string) {
 }
 
 export async function sendCode(email:string, code:string) {
-  const {SMTP_HOST:host,SMTP_USER:user,SMTP_PASS:pass,SMTP_FROM:from} = Bun.env
+  const {SMTP_HOST:host,SMTP_USER:user,SMTP_FROM:from} = Bun.env
+  const pass = Bun.env.SMTP_PASS || Bun.env.MTP_PASS
   const port = Number(Bun.env.SMTP_PORT ?? 587)
   if (!host || !user || !pass || !from || ![465,587].includes(port)) throw Error("SMTP configuration missing")
   const transport = createTransport({

@@ -1,3 +1,4 @@
+import { Fullscreen } from "./Fullscreen"
 import React from "react"
 import { ArrowRight, ArrowDown, Braces, Boxes, Server, Bug, Cpu, BrainCircuit, Plus, Activity, BookOpen, FlaskConical, Layers3 } from "lucide-react"
 import { Artwork } from "./Artwork"
@@ -17,7 +18,7 @@ export function Home({account}:{account:string}){
   const start=account?"/course":"#signup"
   return <>
     <header><nav><Brand/><div className="links"><a href="#curriculum">Curriculum</a><a href="#project">Final project</a></div>
-      <a href={account?"#dashboard":"#signin"}>{account?"Dashboard":"Sign in"}</a>
+      <Fullscreen/><a href={account?"#dashboard":"#signin"}>{account?"Dashboard":"Sign in"}</a>
       <a className="btn small" href={start}>{account?"Open course":"Sign up"} <ArrowRight size={17}/></a></nav></header>
     <main>
       <div className="hero">

@@ -1,3 +1,4 @@
+import { Fullscreen } from "./Fullscreen"
 import React, { useState, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 import { Panel } from "./Panel"
@@ -10,7 +11,7 @@ async function historyRows(): Promise<Reading[]> {
 }
 import { Brand, Footer, Home } from "./Home"
 import { Artwork } from "./Artwork"
-import { ArrowRight, ArrowLeft, Check, Eye, EyeOff, Mail, LockKeyhole, Ticket, MailCheck, Circle } from "lucide-react"
+import { ArrowRight, ArrowLeft, Check, Eye, EyeOff, Mail, LockKeyhole, MailCheck, Circle } from "lucide-react"
 import { strong, passwordRules } from "./password"
 
 async function request(path:string,fields?:Record<string,string>){
@@ -60,15 +61,15 @@ function Access({signup,login}:{signup:boolean,login:(email:string)=>void}){
     if(challenge) return void send("/verify",{email,challenge,code:get("code")})
     if(signup&&!strong(get("password")))return warn("Meet all five password requirements.")
     if(signup&&get("password")!==get("confirm"))return warn("Passwords don’t match.")
-    void send(signup?"/signup":"/signin",{email:get("email").trim(),password:get("password"),invite:get("invite")})
+    void send(signup?"/signup":"/signin",{email:get("email").trim(),password:get("password")})
   }
   const title=challenge?"Check your email":signup?"Create your account":"Welcome back"
-  return <><nav><Brand/><a href="/"><ArrowLeft size={16}/> Back to course</a></nav>
+  return <><nav><Brand/><Fullscreen/><a href="/"><ArrowLeft size={16}/> Back to course</a></nav>
     <main className="access"><aside><Artwork/><h2>Learn by building.</h2><p>6 phases · 52 labs · 1 real project</p></aside>
     <form onSubmit={submit} key={challenge||title}>
       {challenge?<MailCheck color="#08765c" size={36}/>:<div className="kicker">{signup?"Student signup":"Student sign in"}</div>}
       <h2>{title}</h2>
-      <p>{challenge?<>Enter the six-digit code sent to <b>{email}</b>. It expires in 10 minutes.</>:signup?"Join BunLab with your invitation from Pramod Suryapeth.":"Sign in to pick up where you left off."}</p>
+      <p>{challenge?<>Enter the six-digit code sent to <b>{email}</b>. It expires in 10 minutes.</>:signup?"We’ll email you a six-digit code to verify your address.":"Sign in to pick up where you left off."}</p>
       <fieldset disabled={busy}>
         {challenge?<><label htmlFor="code">Verification code</label><input className="otp" id="code" name="code" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" placeholder="000000" autoFocus/></>:<>
           <label htmlFor="email">Email address</label><div className="field"><Mail/><input name="email" id="email" type="email" autoComplete="username" defaultValue={email} maxLength={254} required placeholder="you@example.com"/></div>
@@ -76,7 +77,6 @@ function Access({signup,login}:{signup:boolean,login:(email:string)=>void}){
           {signup&&<>
             <div className="rules">{passwordRules.map(({label,test})=><span key={label} className={test(password)?"met":""}>{test(password)?<Check size={14}/>:<Circle size={10}/>} {label}</span>)}</div>
             <Password signup confirm/>
-            <label htmlFor="invite">Invitation code</label><div className="field"><Ticket/><input id="invite" name="invite" type="password" autoComplete="off" placeholder="Code from the course owner"/></div>
           </>}
         </>}
         {error&&<div role="alert">{error}</div>}{notice&&<div role="status">{notice}</div>}
@@ -100,7 +100,7 @@ function App(){
   },[])
   function login(email:string){set(email);location.hash="dashboard"}
   if(account&&["#dashboard","#signin","#signup"].includes(hash)) return <>
-    <nav><Brand/><button onClick={async()=>{try{await request("/signout",{});set("");location.hash=""}catch{warn("Unable to sign out. Please retry.")}}}>Sign out</button></nav>
+    <nav><Brand/><Fullscreen/><button onClick={async()=>{try{await request("/signout",{});set("");location.hash=""}catch{warn("Unable to sign out. Please retry.")}}}>Sign out</button></nav>
     <main className="dashboard"><div className="kicker">Student dashboard</div><h2>Your classroom</h2><p>{account}</p>
     <a className="btn" href="/course">Open BunLab <ArrowRight size={18}/></a>
     {error&&<p role="alert">{error}</p>}<h2>PulseWatch</h2><Panel load={historyRows}/><p>Shared monitor · Green is OK, gold is slow and red means failed.</p></main><Footer/></>

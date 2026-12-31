@@ -1,7 +1,6 @@
 // Keep the HTTP service reachable during setup. Never accept account data without storage.
 const required = [
   !Bun.env.MONGODB_URI && "MONGODB_URI",
-  (Bun.env.SIGNUP_CODE?.length ?? 0) < 20 && "SIGNUP_CODE",
   !(Bun.env.APP_ORIGIN || Bun.env.VERCEL_PROJECT_PRODUCTION_URL) && "APP_ORIGIN"
 ].filter(Boolean)
 if (required.length && Bun.env.BUNLAB_CLOUD==="1") {

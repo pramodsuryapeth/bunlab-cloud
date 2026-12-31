@@ -7,7 +7,7 @@ import { route } from "./api"
 import type { Reading } from "./rules"
 const digest = (key:string) => createHash("sha256").update(key).digest("hex")
 const seconds = 8 * 3600
-import { cloud, origin, invite } from "./cloud"
+import { cloud, origin } from "./cloud"
 function reply(status:number, message:string, cookie?:string) {
   const headers = new Headers({"Cache-Control":"no-store"})
   if (cookie) headers.set("Set-Cookie",cookie)
@@ -54,7 +54,6 @@ export async function protect(db:Db, recent:()=>Reading[] | Promise<Reading[]>, 
           await users.insertOne({email,hash,verifiedAt:new Date()})
         } else if (path === "/signup") {
           if (typeof password!=="string" || !strong(password)) return reply(400,"Use 8–128 characters with uppercase, lowercase, a number and a symbol.")
-          if (cloud && body.invite !== invite) return reply(403,"A valid invitation code is required.")
           if (await users.findOne({email})) return reply(409,"Account unavailable. Try signing in.")
           return await verify.start(email,await Bun.password.hash(password,"argon2id"))
         } else {
