@@ -5,13 +5,15 @@ test("learning state is private and survives recreating the handler",async()=>{
  const client=await new MongoClient(Bun.env.TEST_MONGODB_URI??"mongodb://127.0.0.1:27017",{serverSelectionTimeoutMS:3000}).connect()
  const db=client.db("learn_test_"+crypto.randomUUID())
  try{
-  let handle=await protect(db,()=>[])
+  let code=""
+  let handle=await protect(db,()=>[],async(_,value)=>{code=value})
   const origin="http://127.0.0.1:4310"
   function send(path:string,cookie="",body?:unknown){
-   return handle(new Request(origin+path,{headers:{host:"127.0.0.1:4310",cookie,origin,"content-type":"application/json"},method:!body?"GET":path==="/signup"?"POST":"PUT",body:JSON.stringify(body)}))
+   return handle(new Request(origin+path,{headers:{host:"127.0.0.1:4310",cookie,origin,"content-type":"application/json"},method:!body?"GET":(path==="/signup"||path==="/verify")?"POST":"PUT",body:JSON.stringify(body)}))
   }
   async function register(email:string){
-   const res=await send("/signup","",{email,password:crypto.randomUUID()})
+   const pending=await send("/signup","",{email,password:"Aa1!"+crypto.randomUUID()})
+   const res=await send("/verify","",{email,code,challenge:(await pending.json()).challenge})
    expect(res.status).toBe(200)
    return res.headers.get("set-cookie")!.split(";")[0]
   }

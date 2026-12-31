@@ -12,7 +12,7 @@ Install Bun and either MongoDB or Docker with the Compose plugin. Open the extra
     bun install --frozen-lockfile
     bun run start
 
-Open http://127.0.0.1:4310 exactly. Use “New here? Sign up”, enter an email and confirm a 15–128 character password. After login choose “Open BunLab”. Use Master beside Lesson in any chapter. On narrow screens open the course menu for phase navigation. Go back to Dashboard & sign out to end the session. Stop Bun with Ctrl+C. If using Compose, docker compose stop leaves the named volume intact.
+Open http://127.0.0.1:4310 exactly. Configure SMTP as described in DEPLOY.md before starting. Select Sign up, enter your email and confirm an 8–128 character password with uppercase, lowercase, a digit and a symbol. Enter the six-digit email code. The invitation is needed only on hosted sites. After login choose “Open BunLab”. Use Master beside Lesson in any chapter. On narrow screens open the course menu for phase navigation. Go back to Dashboard & sign out to end the session. Stop Bun with Ctrl+C. If using Compose, docker compose stop leaves the named volume intact.
 
 The first install and first Docker image pull require network access. The server builds the React bundles and course seed automatically. Keep the terminal running. If the server reports a database error, verify that MongoDB is running and your URI includes a database name. If 4310 is occupied, stop the older local copy. Host and origin checks intentionally expect 127.0.0.1 rather than localhost.
 

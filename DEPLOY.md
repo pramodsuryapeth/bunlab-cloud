@@ -22,9 +22,25 @@ No credentials belong in the repository, the Netlify frontend, Docker build argu
 3. Choose Connect, Drivers, Node.js. Copy the connection string. Replace the password placeholder using URI encoding for special characters and put pulsewatch between the host slash and question mark. Keep your actual Atlas hostname and query options.
 4. In Network Access allow trusted outbound addresses for the backend. The user's laptop IP will not cover a cloud server. For Render use the web service's Connect menu and outbound ranges. For Vercel confirm supported outbound addresses for your chosen runtime and any worker before committing to a plan. If you cannot restrict that network, use the Render route. Avoid opening Atlas to all IPs.
 5. Your MONGODB_URI should resemble example of mongodb url
-6. Use a password manager to make a separate random SIGNUP_CODE of at least 20 characters. It grants account creation. Do not use the MongoDB password. All accepted accounts share the monitored service. Email ownership is not verified.
+6. Use a password manager to make a separate random SIGNUP_CODE of at least 20 characters. It grants account creation. Do not use the MongoDB password. All accepted accounts share the monitored service. New students must also verify their email.
 
 The app seeds the curriculum on startup. An empty Atlas cluster starts with no previous users. To preserve an existing local installation, back up first. Use MongoDB Database Tools to dump the local pulsewatch database and restore the users, learning and monitors collections into an empty Atlas database. Exclude sessions, use the same database name, and verify record counts before switching. The app recreates curriculum. Never overwrite a working Atlas database with testing data.
+
+## 3. Signup email
+
+Set these variables on the Bun server only. Use Vercel Production for the container, Render for the split setup or a local ignored .env file for development.
+
+| Key | What to enter |
+| --- | --- |
+| SMTP_HOST | Your mail server, for example smtp.gmail.com |
+| SMTP_PORT | 465 for TLS or 587 for STARTTLS |
+| SMTP_USER | SMTP login, usually your full email |
+| SMTP_PASS | Provider app password or SMTP credential |
+| SMTP_FROM | Authorized sender email address |
+
+Use a dedicated app password for Gmail with two-step verification. Keep it out of Git. Redeploy after saving changes. Missing mail settings prevent new registrations. Returning students can sign in as before.
+
+The invitation code is shared privately by the course owner. Each student also receives a personal six-digit verification code, valid for 10 minutes and five attempts. Keep the same signup tab open. Resend becomes available after one minute and replaces the previous code. MongoDB automatically cleans expired pendingSignups records. The automated tests use an injected mail sender.
 
 ## A. Vercel and Atlas, one web project
 
@@ -44,9 +60,9 @@ The app seeds the curriculum on startup. An empty Atlas cluster starts with no p
 
 ## Verification and limitations
 
-Open /health on the frontend and expect ready. Check /history before sign-in and expect 401. Register with an email, a new 15–128 character password and the invite code. Refresh, open the course, select a Master tab, save a note and wait for Saved. Sign out and confirm /history returns 401. Sign back in and confirm your note remains. Inspect Atlas for users, sessions, learning, curriculum and monitors. An empty chart during initial startup can mean the first sample is pending. With Netlify, confirm the login response sets a cookie on your Netlify domain and the next request to /session returns 200. A setup page means API_ORIGIN was missing at build time. A backend startup error can indicate a missing database name, network rule or wrong credentials.
+Open /health on the frontend and expect ready. Check /history before sign-in and expect 401. Register with an email, a new 8–128 character password containing uppercase, lowercase, a number and a symbol, and the invite code. Enter the six-digit email code and check that a session starts only after verification. Refresh, open the course, select a Master tab, save a note and wait for Saved. Sign out and confirm /history returns 401. Sign back in and confirm your note remains. Inspect Atlas for users, sessions, learning, curriculum and monitors. An empty chart during initial startup can mean the first sample is pending. With Netlify, confirm the login response sets a cookie on your Netlify domain and the next request to /session returns 200. A setup page means API_ORIGIN was missing at build time. A backend startup error can indicate a missing database name, network rule or wrong credentials.
 
-This is a private learning project. Use HTTPS and keep production database and test server credentials separate. The local test suite needs a disposable MongoDB server. Do not run the database tests against production. Per-process throttling is limited when multiple cloud instances are used. For public enrollment add centralized rate limits, account verification and recovery, and review access controls. Hosted provider builds, Atlas network policies and the optional Daemon must be verified in your own accounts.
+This is a private learning project. Use HTTPS and keep production database and test server credentials separate. The local test suite needs a disposable MongoDB server. Do not run the database tests against production. Per-process throttling is limited when multiple cloud instances are used. For public enrollment add centralized rate limits, account recovery, and review access controls. Hosted provider builds, Atlas network policies and the optional Daemon must be verified in your own accounts.
 
 References
 - https://vercel.com/kb/guide/docker

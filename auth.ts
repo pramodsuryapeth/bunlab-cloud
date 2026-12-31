@@ -1,3 +1,5 @@
+import { verification } from "./verification"
+import { strong } from "./password"
 import { learning } from "./learning"
 import { MongoServerError, type Db } from "mongodb"
 import { createHash, randomBytes } from "node:crypto"
@@ -11,8 +13,9 @@ function reply(status:number, message:string, cookie?:string) {
   if (cookie) headers.set("Set-Cookie",cookie)
   return Response.json({message},{status,headers})
 }
-export async function protect(db:Db, recent:()=>Reading[] | Promise<Reading[]>) {
-  const users = db.collection<{email:string,hash:string}>("users")
+export async function protect(db:Db, recent:()=>Reading[] | Promise<Reading[]>, deliver?:(email:string,code:string)=>Promise<void>) {
+  const verify = await verification(db,deliver)
+  const users = db.collection<{email:string,hash:string,verifiedAt?:Date}>("users")
   const sessions = db.collection<{key:string,email:string,expires:Date}>("sessions")
   await users.createIndex({email:1},{unique:true})
   await sessions.createIndex({key:1},{unique:true})
@@ -25,12 +28,13 @@ export async function protect(db:Db, recent:()=>Reading[] | Promise<Reading[]>) 
     const path = new URL(req.url).pathname
     if (!cloud && req.headers.get("host") !== "127.0.0.1:4310") return reply(403,"Use http://127.0.0.1:4310")
     if (cloud && Bun.env.BUNLAB_VERCEL!=="1" && path==="/") return Response.redirect(origin,302)
+    if (req.method==="GET" && ["/book.svg","/inter.woff2","/mono.woff2"].includes(path)) return new Response(Bun.file("public"+path))
     if (["/","/ui.js","/health"].includes(path)) return route(req,recent)
     const token = new Bun.CookieMap(req.headers.get("cookie") ?? "").get("pw_session")
     const key = digest(token ?? "")
     const flags = (cloud ? "; Secure" : "") + "; Path=/; HttpOnly; SameSite=Strict; Max-Age="
     try {
-      if (["/signup","/signin","/signout"].includes(path)) {
+      if (["/signup","/verify","/resend","/signin","/signout"].includes(path)) {
         if (req.method !== "POST") return reply(405,"POST required")
         if (req.headers.get("origin") !== origin || req.headers.get("content-type")?.split(";")[0] !== "application/json") return reply(403,"Invalid request")
         if (path === "/signout") {
@@ -42,12 +46,19 @@ export async function protect(db:Db, recent:()=>Reading[] | Promise<Reading[]>) 
         const body = await req.json().catch(()=>null)
         const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : ""
         const password = body?.password
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>254 || typeof password!=="string" || password.length<15 || password.length>128) return reply(400,"Use a valid email and a password of 15–128 characters.")
-        if (path === "/signup") {
-          if (cloud && body.invite !== invite) return reply(403,"A valid signup code is required.")
-          const hash = await Bun.password.hash(password,"argon2id")
-          await users.insertOne({email,hash})
+        if (email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400,"Use a valid email address.")
+        if (path==="/signup" && !/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) return reply(400,"Use a valid email address.")
+        if (path === "/verify" || path === "/resend") {
+          const hash=await verify.finish(email,body.challenge,body.code,path==="/resend")
+          if (hash instanceof Response) return hash
+          await users.insertOne({email,hash,verifiedAt:new Date()})
+        } else if (path === "/signup") {
+          if (typeof password!=="string" || !strong(password)) return reply(400,"Use 8–128 characters with uppercase, lowercase, a number and a symbol.")
+          if (cloud && body.invite !== invite) return reply(403,"A valid invitation code is required.")
+          if (await users.findOne({email})) return reply(409,"Account unavailable. Try signing in.")
+          return await verify.start(email,await Bun.password.hash(password,"argon2id"))
         } else {
+          if (typeof password!=="string" || !password || password.length>256) return reply(400,"Enter your password.")
           const user = await users.findOne({email})
           const valid = await Bun.password.verify(password,user?.hash ?? dummy)
           if (!valid || !user) return reply(401,"Incorrect email or password.")

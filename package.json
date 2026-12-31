@@ -3,14 +3,16 @@
   "dependencies": {
     "lucide-react": "0.468.0",
     "mongodb": "6",
+    "nodemailer": "11.4.1",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
     "@types/bun": "latest",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "19",
-    "@types/react-dom": "19"
+    "@types/react-dom": "19",
+    "typescript": "5.9.3"
   },
   "scripts": {
     "check": "tsc --noEmit --strict --skipLibCheck --target esnext --module preserve --moduleResolution bundler --jsx react-jsx *.ts *.tsx master/*.ts",

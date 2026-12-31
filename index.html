@@ -1,21 +1,106 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PulseWatch</title>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BunLab · Learn Bun &amp; TypeScript</title>
+<meta name="description" content="Learn Bun and TypeScript in six phases with 52 practical coding labs and the PulseWatch service monitor project by Pramod Suryapeth.">
+<link rel="icon" href="/book.svg">
 <style>
-form{max-width:370px;margin:5vh auto;padding:32px;background:white;border:1px solid #d7e6df;border-radius:20px;box-shadow:0 14px 40px #0a403510}
-fieldset{border:0;margin:0;padding:0;min-width:0}label,small{display:block;font-size:14px;margin:14px 0 6px}
-input,button{display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #aac8be;border-radius:9px;font:inherit;margin-top:6px}
-button{background:#076c54;color:white;cursor:pointer;font-weight:600}button:disabled{opacity:.6}.switch{background:white;color:#076c54;border:none}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:14px;overflow-wrap:anywhere}.bar button{width:auto;flex:none}
-[role=alert]{color:#ac2929}small{color:#44665c}
-</style>
-</head>
-<body style="max-width:800px;margin:5vh auto;padding:16px;font-family:system-ui;background:#eef6f2;color:#102e2b">
-<h1>PulseWatch</h1>
-<div id="root"></div>
-<script type="module" src="/ui.js"></script>
-</body>
-</html>
+@font-face{font-family:Inter;src:url(/inter.woff2);font-weight:100 900;font-display:swap}
+@font-face{font-family:Mono;src:url(/mono.woff2);font-display:swap}
+*{box-sizing:border-box}
+:root{--ink:#103b33;--green:#08765c;--muted:#526961;--line:#d8e4dc;color:var(--ink);background:#f8faf5;font:16px Inter,system-ui,sans-serif}
+body,h1,h2,p,fieldset{margin:0}
+button,input{font:inherit;color:inherit}
+button,summary{cursor:pointer}
+button,fieldset{padding:0;border:0;background:none;min-width:0}
+button:disabled{opacity:.55;cursor:default}
+a,button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:15px;text-decoration:none;font-weight:600;color:inherit}
+a:hover,button:hover{color:var(--green)}
+:focus-visible{outline:3px solid #4bac93;outline-offset:4px}
+header{border-bottom:1px solid var(--line)}
+nav,main,footer{width:min(1120px,89%);margin:auto}
+nav,footer,.actions,.links,.kicker,.facts,.facts div,summary,.field,.rules,.rules span{display:flex;align-items:center}
+nav{height:84px;gap:30px}
+.brand{font-weight:800;letter-spacing:-1.25px;font-size:26px;margin-right:auto;gap:10px}
+.links{gap:32px;margin-right:24px}
+.links a{color:var(--muted)}
+.links a:hover{color:var(--green)}
+.btn{border-radius:12px;padding:17px 23px;gap:14px;background:var(--green);color:white;box-shadow:0 3px 0 #064b3d;transition:transform .15s}
+.btn:hover{background:#075e4a;color:white;transform:translateY(-2px)}
+.small{padding:12px 18px;gap:8px;box-shadow:none;border-radius:10px}
+.hero,.access{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4%;padding:52px 0 50px}
+.kicker,summary small{font:600 12px Mono,monospace;text-transform:uppercase;letter-spacing:1.35px;color:var(--green);gap:10px}
+.kicker span{width:9px;height:9px;border-radius:50%;background:#0b996c;box-shadow:0 0 0 5px #ddf4e7;margin-left:5px}
+h1{font-size:clamp(56px,6.55vw,89px);line-height:1.032;letter-spacing:-.07em;font-weight:770;margin:24px 0}
+em{font-style:normal;color:var(--green)}
+p{line-height:1.67;color:var(--muted);font-size:17px;max-width:640px;overflow-wrap:anywhere}
+.hero p{max-width:485px;font-size:18px}
+.actions{margin-top:32px;gap:28px}
+.art{width:100%;display:block}
+.facts{border:1px solid #c9e2d5;background:#e9f5ed;border-radius:18px;padding:28px 0}
+.facts div{justify-content:center;gap:7px;width:25%;font-size:16px;font-weight:500}
+.facts div+div{border-left:1px solid #bfdacd}
+.facts svg{color:var(--green);margin-right:7px}
+.facts b{font-size:22px;letter-spacing:-1px}
+h2{font-size:clamp(32px,3.4vw,47px);line-height:1.13;letter-spacing:-.055em;margin:14px 0 16px}
+#curriculum{padding:85px 0 72px}
+#curriculum>p{margin-bottom:34px}
+details{border-top:1px solid var(--line)}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{padding:20px 0;gap:24px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:hover b{color:var(--green)}
+summary b{margin-right:auto;font-size:20px;letter-spacing:-.5px}
+summary span{font-size:14px;color:var(--muted)}
+.badge{display:grid;place-items:center;background:#e2f2e8;border-radius:12px;width:46px;height:46px;color:var(--green)}
+details:nth-of-type(even) .badge{background:#ffefc5;color:#835d14}
+details[open] summary>svg{transform:rotate(45deg)}
+details p{margin:0 0 25px 70px}
+#project{background:#103b33;border-radius:22px;padding:clamp(28px,5vw,64px);color:white;margin-bottom:75px}
+#project p{color:#d0e7dc}
+#project .kicker{color:#93f0c8}
+#project .btn{background:#a2f3cc;color:#103b33;margin-top:26px}
+footer{padding:30px 0;border-top:1px solid var(--line);color:var(--muted);gap:30px;font-size:13px;flex-wrap:wrap}
+footer .brand{font-size:20px;color:var(--ink)}
+footer img{width:30px;height:30px}
+.access{min-height:calc(100svh - 176px);gap:7%;padding:28px 0 52px;grid-template-columns:1fr 1fr;max-width:1040px}
+aside{text-align:center}
+aside .art{max-width:420px;margin:auto}
+aside h2{font-size:35px;margin-bottom:8px}
+form{width:100%;background:white;border-radius:24px;padding:clamp(24px,3vw,42px);box-shadow:0 18px 65px #18442a0c;border:1px solid var(--line)}
+form h2{font-size:clamp(27px,2.5vw,35px);margin-bottom:10px}
+form p{font-size:15px}
+label{display:block;font-size:14px;font-weight:600;margin:18px 0 8px}
+.field,.otp{border:1px solid #c5d5ce;border-radius:10px;background:#fbfdfb;padding:0 14px;gap:10px}
+.field:focus-within{border-color:var(--green);box-shadow:0 0 0 3px #dbf5e9}
+.field svg{width:18px;color:#59756d;flex:none}
+.field input{padding:13px 0;border:0;background:none;outline:none;width:100%;min-width:0}
+.field button{padding:6px}
+.rules{flex-wrap:wrap;gap:6px 13px;color:#596e68;font-size:12px;margin-top:10px}
+.rules span{gap:4px}.met{color:var(--green);font-weight:600}
+.otp{width:100%;padding:15px 0;text-align:center;font:600 28px Mono,monospace;letter-spacing:.28em}
+form .btn{width:100%;margin:24px 0 22px}
+.switch{text-align:center;color:var(--muted);font-size:14px}
+.switch a,.switch button{color:var(--green);font-size:14px;font-weight:700}
+[role=alert],[role=status]{font-size:14px;margin-top:15px;color:#a33424;line-height:1.5}
+[role=status]{color:var(--green)}
+.dashboard{max-width:800px;margin:50px auto}
+.dashboard .btn{margin:18px 0 40px}
+@media(max-width:920px){
+.hero p{font-size:16px}.actions{gap:16px}.actions a{font-size:14px}.facts div{font-size:14px}
+.access{gap:3%;grid-template-columns:4fr 5fr}.links{margin-right:0;gap:20px}nav{gap:20px}
+}
+@media(max-width:760px){
+nav{height:72px;gap:16px}.links,aside{display:none}.brand{font-size:22px;gap:7px}.brand img{width:32px;height:32px}
+nav a{font-size:14px}.small{padding:10px 13px}.small svg{display:none}
+.hero,.access{grid-template-columns:1fr;gap:0}.hero{padding:44px 0 22px}.hero .art{max-width:390px;margin:20px auto 0}
+h1{font-size:clamp(45px,12vw,74px);margin:20px 0}.actions{margin-top:24px}.actions .btn{padding:15px;gap:7px}
+.facts{display:grid;grid-template-columns:1fr 1fr;row-gap:18px;padding:20px 0}
+.facts div{width:auto;font-size:13px;gap:5px}.facts svg{width:18px;margin:0}.facts b{font-size:18px}.facts div:nth-child(3){border:none}
+#curriculum{padding:58px 0}summary{gap:10px;display:grid;grid-template-columns:auto 1fr auto auto}
+.badge{grid-row:1/3}summary small{font-size:10px}summary b{grid-row:2;grid-column:2/4;font-size:16px}
+summary span{font-size:12px}summary>svg{grid-column:4;grid-row:1/3}details p{margin-left:0;font-size:15px}
+.access{max-width:475px;min-height:unset}footer{align-items:start;flex-direction:column;gap:12px}.kicker{font-size:11px}
+}
+@media(max-width:380px){.actions{flex-wrap:wrap}.actions a{font-size:13px}form{padding:20px}.facts div{font-size:12px}}
+</style></head><body><div id="root"></div><script type="module" src="/ui.js"></script></body></html>

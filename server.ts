@@ -20,9 +20,25 @@ async function recent(){
   }
   return store.recent()
 }
-const handle = await protect(client.db(),recent).catch(()=>{console.error("Cannot open MongoDB. Check the service and MONGODB_URI.");process.exit(1)})
-await seed(client.db())
-Bun.serve({hostname:cloud?"0.0.0.0":"127.0.0.1",port,maxRequestBodySize:524288,fetch:handle})
+// Public lessons overview stays available while Atlas connects or recovers.
+async function connect() {
+  const handle=await protect(client.db(),recent)
+  await seed(client.db())
+  return handle
+}
+let ready:ReturnType<typeof connect>|undefined
+Bun.serve({hostname:cloud?"0.0.0.0":"127.0.0.1",port,maxRequestBodySize:524288,async fetch(req){
+  const path=new URL(req.url).pathname
+  if (cloud && vercel && req.method==="GET" && (path==="/" || path==="/ui.js")) return new Response(Bun.file(path==="/"?"index.html":"ui.js"),{headers:{"Cache-Control":"no-cache"}})
+  if (cloud && vercel && req.method==="GET" && ["/book.svg","/inter.woff2","/mono.woff2"].includes(path)) return new Response(Bun.file("public"+path))
+  try {
+    ready ??= connect().catch(error=>{ready=undefined;throw error})
+    return await (await ready)(req)
+  } catch {
+    console.error("Account service unavailable. Check MongoDB connectivity.")
+    return Response.json({message:"Account service unavailable. Please try again later."},{status:503,headers:{"Cache-Control":"no-store"}})
+  }
+}})
 console.log("PulseWatch listening on",port)
 async function loop() {
   while (true) {
