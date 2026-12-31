@@ -8,6 +8,7 @@
 
 
 
+import { Fullscreen } from "../Fullscreen"
 import React,{useState as state,useEffect} from "react"
 import{createRoot}from"react-dom/client"
 import{BookOpen,ChevronDown,ChevronRight,ChevronLeft,Search,Bookmark,Check,Circle,Menu,X,GraduationCap,ClipboardCheck,CodeXml,Copy,Play,Lightbulb,ArrowRight,ArrowLeft,RotateCcw,Moon,Sun,CheckCircle2,Layers,Terminal,Target,FileText}from"lucide-react"
@@ -499,7 +500,7 @@ return <div className={dark?'shell dark':'shell'}>
 <button className="saved" onClick={()=>find('Saved chapters')}><Bookmark/>Saved chapters<span className="push">{stars.length}</span></button></aside>
 <div className="page"><header><button className="mobile" onClick={()=>menu(true)} aria-label="Open course menu"><Menu/></button><span className="crumb"><BookOpen/>Course<ChevronRight/>{mode==='project'?'Capstone':'Phase '+(a.i+1)}<ChevronRight/></span><strong>{mode==='project'?'PulseWatch':exam?(mode==='exam'?'Phase exam':'Final exam'):'Chapter '+(a.j+1)}</strong>
 <button className="search push" aria-label="Search lessons" onClick={()=>find('Search lessons')}><Search/><span>Search lessons</span><kbd>Ctrl K</kbd></button>
-<button className="round" onClick={()=>theme(!dark)} aria-label="Toggle theme">{dark?<Sun/>:<Moon/>}</button><Sync/></header>
+<Fullscreen/><button className="round" onClick={()=>theme(!dark)} aria-label="Toggle theme">{dark?<Sun/>:<Moon/>}</button><Sync/></header>
 {mode==='project'?<Pulse go={go}/>:<main><div className="hero"><div className="heroText"><div className="tag"><Layers/> {mode==='final'?'ALL SIX PHASES':'PHASE '+pad(a.i+1)+(exam?'':'　 /　 CHAPTER '+pad(a.j+1))}</div><h1>{exam?(mode==='exam'?names[a.i]:'Engineering final exam'):a.k?a.t:'Variables & data types'}</h1><div className="sub">{exam?'Test your knowledge and review every answer.':a.i===5?'AI engineering · 3 parts · 1 lab · 5 questions':a.i===4?'Advanced engineering · 3 parts · 1 lab · 5 questions':a.i===3?'Testing & debugging · 3 parts · 1 lab · 5 questions':a.i===2?'Backend development · 3 parts · 1 lab · 5 questions':a.k?data[a.i].name:'Learn how programs store, use and update information.'}</div></div><Cubes/></div>
 {!exam&&<div className="tabs">{[['lesson',BookOpen,'Lesson'],['master',GraduationCap,'Master'],['practice',CodeXml,'Practice'],['test',ClipboardCheck,'Chapter test']].map(([id,Icon,label])=><button key={id} className={mode===id?'chosen':''} onClick={()=>go(id)}><Icon/>{label}</button>)}<button className="push" aria-label="Save chapter" aria-pressed={stars.includes(a.id)} onClick={()=>star(toggle(stars,a.id))}><Bookmark fill={stars.includes(a.id)?'currentColor':'none'}/></button></div>}
 <div className="reading" key={a.id+mode}>{mode==='lesson'?<Lesson a={a} go={go} finish={()=>mark(toggle(done,a.id))} done={done.includes(a.id)}/>:mode==='master'?<Master a={a} go={go}/>:mode==='practice'?<Practice a={a} go={go}/>:<Quiz a={a} kind={mode} go={go}/>}</div>
