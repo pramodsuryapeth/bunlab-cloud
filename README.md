@@ -31,6 +31,14 @@ The first install and first Docker image pull require network access. The server
 
 For each chapter, read the lesson first. In Master predict the example, select source lines to review the explanations, run its test, complete the changed-input assignment and compare your result with the worked solution. Tick the independent lab checklist and wait for Saved. Mark the ordinary chapter complete separately in Lesson. Use Practice for the original exercises and Chapter test to check understanding. Phase exams, the 244-question final and the 12-question PulseWatch test are included. The two older lab archives are independent practice folders with their own installation instructions.
 
+### Video references and online compiler
+
+In Lesson, select the YouTube card to open a related explanation in a new tab. The first chapter changes the video with each part. The Bun chapters include extra links in their worked sections. Each PulseWatch build step also has a video. Some videos use other runtimes to explain the same concept.
+
+Choose **TypeScript compiler** and edit the starter. Select **Run code** or press Ctrl / Command + Enter. Use console.log to see values. Select a diagnostic to jump to its line. Reset restores the starter and Undo reset recovers your previous text while the editor remains open.
+
+The browser loads TypeScript and a QuickJS sandbox on demand. Each run starts fresh. No code runs on your BunLab server. Drafts are synced to the signed-in account, so avoid entering credentials. Use local Bun for files, imports, timers, tests and network services. The editor uses small examples to practice those concepts independently.
+
 ## 3. Verify the project
 
     bun run check

@@ -16,6 +16,13 @@ test("MongoDB account lifecycle",async()=>{
       const body = write?JSON.stringify({email:"User@example.com",password:pass,code,challenge}):undefined
       return handle(new Request(origin+path,{method:write?"POST":"GET",headers,body}))
     }
+    for (const url of ["/course","/course/","/course?next=https://example.org"]) {
+      const guest = await call(url)
+      expect(guest.status).toBe(302)
+      expect(guest.headers.get("location")).toBe("/")
+      expect(guest.headers.get("cache-control")).toBe("no-store")
+    }
+    expect((await call("/session")).status).toBe(401)
     expect((await call("/history")).status).toBe(401)
     expect((await call("/signup","","short")).status).toBe(400)
     expect((await call("/signup","",password,"https://example.org")).status).toBe(403)
@@ -40,8 +47,10 @@ test("MongoDB account lifecycle",async()=>{
     expect((await call("/signin","",crypto.randomUUID())).status).toBe(401)
     const cookie = signup.headers.get("set-cookie")!.split(";")[0]
     expect((await call("/history",cookie)).status).toBe(200)
+    expect((await call("/course",cookie)).status).toBe(200)
     expect((await call("/signout",cookie)).status).toBe(200)
     expect((await call("/history",cookie)).status).toBe(401)
+    expect((await call("/course",cookie)).headers.get("location")).toBe("/")
     const login = await call("/signin")
     expect(login.status).toBe(200)
     const fresh = login.headers.get("set-cookie")!.split(";")[0]

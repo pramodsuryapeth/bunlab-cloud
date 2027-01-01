@@ -5,3 +5,6 @@ ui.js
 public/course.js
 catalog.json
 netlify-dist/
+public/compiler.js
+public/tools.css
+public/compiler.js.gz

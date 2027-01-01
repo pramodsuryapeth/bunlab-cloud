@@ -67,10 +67,19 @@ export async function protect(db:Db, recent:()=>Reading[] | Promise<Reading[]>, 
         return reply(200,email,"pw_session="+fresh+flags+seconds)
       }
       const session = token && await sessions.findOne({key,expires:{$gt:new Date()}})
+      if ((path === "/course/" || (!session && path === "/course")) && (req.method === "GET" || req.method === "HEAD")) {
+        return new Response(null,{status:302,headers:{"Location":session ? "/course" : "/","Cache-Control":"no-store"}})
+      }
       if (!session) return reply(401,"Please sign in.")
       if (path === "/session") return reply(200,session.email)
       if (path==="/state" || path==="/catalog") return await learning(db,session.email,req)
-      const assets = ["course","course.js","style.css","book.svg","inter.woff2","mono.woff2","BunLab-Phase5.zip","BunLab-Phase6.zip"]
+      if(req.method==="GET" && path==="/compiler.js"){
+        const gzip=req.headers.get("accept-encoding")?.includes("gzip")
+        const headers=new Headers({"Content-Type":"text/javascript; charset=utf-8","Cache-Control":"private, max-age=3600","Vary":"Accept-Encoding"})
+        if(gzip) headers.set("Content-Encoding","gzip")
+        return new Response(Bun.file(gzip?"public/compiler.js.gz":"public/compiler.js"),{headers})
+      }
+      const assets = ["course","course.js","style.css","tools.css","book.svg","inter.woff2","mono.woff2","BunLab-Phase5.zip","BunLab-Phase6.zip"]
       if(req.method==="GET" && assets.includes(path.slice(1))) return new Response(Bun.file("public/"+(path==="/course"?"index.html":path.slice(1))),{headers:{"Cache-Control":"no-store"}})
       return await route(req,recent)
     } catch (error) {
