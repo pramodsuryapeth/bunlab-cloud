@@ -1,0 +1,435 @@
+{
+  "chapters": [
+    [
+      "W6NZfCO5SIk",
+      "JavaScript Course for Beginners – Your First Step to Web Development",
+      "Programming with Mosh"
+    ],
+    [
+      "IsG4Xd6LlsM",
+      "JavaScript if else (tutorial)",
+      "Programming with Mosh"
+    ],
+    [
+      "rJtN14OPpKc",
+      "JavaScript Loops Explained | For Loop, While and Do-While Loop | JavaScript Tutorial | Edureka",
+      "edureka!"
+    ],
+    [
+      "6sQDTgOqh-I",
+      "Arrow functions in JavaScript - What, Why and How - FunFunFunction #32",
+      "Fun Fun Function"
+    ],
+    [
+      "gl0cpq4RJhU",
+      "Everything You Need to Know About JavaScript Arrays – Full Course",
+      "freeCodeCamp.org"
+    ],
+    [
+      "zQondDhCXDI",
+      "TypeScript Classes Tutorial | TS for Beginners Lesson",
+      "Dave Gray"
+    ],
+    [
+      "cFTFtuEQ-10",
+      "try, catch, finally, throw - error handling in JavaScript",
+      "freeCodeCamp.org"
+    ],
+    [
+      "ZYb_ZU8LNxs",
+      "Asynchronous JavaScript Course (Async/Await, Promises, Callbacks)",
+      "freeCodeCamp.org"
+    ],
+    [
+      "M4TufsFlv_o",
+      "Bun in 100 Seconds",
+      "Fireship"
+    ],
+    [
+      "jPxAgSGCT6Y",
+      "Bun Setup Guide: The Only Tutorial You Need | Beginner's Guide to Bun #1",
+      "average:dev"
+    ],
+    [
+      "uSzffuqfJQk",
+      "Bun 1.2",
+      "Bun"
+    ],
+    [
+      "5eDUCK327cY",
+      "Union Types in TypeScript",
+      "TypeScript with Benny Code"
+    ],
+    [
+      "cRHQNNcYf6s",
+      "JavaScript ES6 Modules",
+      "Web Dev Simplified"
+    ],
+    [
+      "9-pSQCEFQ4I",
+      "Reading files with Bun | Bun 1.0 | Bun File I/O | Learn with Pratap | Part #1",
+      "Learn with Pratap"
+    ],
+    [
+      "78UXhisTyOg",
+      "How To Create And Use Enviroment Variables In Bun JS",
+      "Shiraz Dev | Web Design,  Development & DevOps"
+    ],
+    [
+      "OfjEtmnR-xo",
+      "Build and bundle your Bun code in 5 minutes! | Beginner's Guide to Bun #13",
+      "average:dev"
+    ],
+    [
+      "hExRDVZHhig",
+      "SSL, TLS, HTTP, HTTPS Explained",
+      "PowerCert Animated Videos"
+    ],
+    [
+      "I5c7fBgvkNY",
+      "Everything You NEED to Know About Client Architecture Patterns",
+      "ByteByteGo"
+    ],
+    [
+      "-MTSQjw5DrM",
+      "RESTful APIs in 100 Seconds // Build an API from Scratch with Node.js Express",
+      "Fireship"
+    ],
+    [
+      "DakSdpODf-U",
+      "Authentication vs Authorization explained in 3 minutes",
+      "Permit"
+    ],
+    [
+      "lY6icfhap2o",
+      "Learn Express Middleware In 14 Minutes",
+      "Web Dev Simplified"
+    ],
+    [
+      "1BfCnjr_Vjg",
+      "WebSockets in 100 Seconds & Beyond with Socket.io",
+      "Fireship"
+    ],
+    [
+      "ZZ2tx8iL3P4",
+      "MongoDB vs. PostgreSQL: Performance & Functionality",
+      "Anton Putra"
+    ],
+    [
+      "jDk95_C5I1s",
+      "Database Connections and Connection Pooling",
+      "Coding Coach"
+    ],
+    [
+      "r9HdJ8P6GQI",
+      "JavaScript Testing Introduction Tutorial - Unit Tests, Integration Tests & e2e Tests",
+      "Academind"
+    ],
+    [
+      "IPiUDhwnZxA",
+      "JavaScript Testing with Jest – Crash Course",
+      "freeCodeCamp.org"
+    ],
+    [
+      "8UfQ8quw0Eg",
+      "What is Integration Testing? | Software Testing Tutorial for Beginners | Edureka",
+      "edureka!"
+    ],
+    [
+      "4-LwodVujTg",
+      "Get started with end-to-end testing: Playwright | Episode 1 - Introduction",
+      "Visual Studio Code"
+    ],
+    [
+      "AWX6WvYktwk",
+      "Regression testing – What, Why, When, and How to Run It?",
+      "QA Madness"
+    ],
+    [
+      "NPp2pvhGbkM",
+      "Unit Tests and Test Doubles like Mocks, Stubs & Fakes",
+      "The Zeroth Mind"
+    ],
+    [
+      "TYldGrZYkNI",
+      "Code Coverage | Coverage Report, Tools, Types and Policies | TDD Best Practices | Geekific",
+      "Geekific"
+    ],
+    [
+      "H0XScE08hy8",
+      "Debugging JavaScript - Chrome DevTools 101",
+      "Chrome for Developers"
+    ],
+    [
+      "8aGhZQkoFbQ",
+      "What the heck is the event loop anyway? | Philip Roberts | JSConf EU",
+      "JSConf"
+    ],
+    [
+      "DIzouoy13UM",
+      "JavaScript Tutorial #30 | Memory Management & Garbage Collection",
+      "Anagh Technologies Inc."
+    ],
+    [
+      "1myWEH8IGt4",
+      "Process vs Thread | Simply Explained",
+      "TechPrep"
+    ],
+    [
+      "Y1pgpn2gOSg",
+      "Concurrency vs Parallelism",
+      "Jakob Jenkov"
+    ],
+    [
+      "HcjrVakEFJM",
+      "Dependency Injection Finally Explained Properly!",
+      "CsMadeEz"
+    ],
+    [
+      "tv-_1er1mWI",
+      "10 Design Patterns Explained in 10 Minutes",
+      "Fireship"
+    ],
+    [
+      "o_TH-Y78tt4",
+      "The Principles of Clean Architecture by Uncle Bob Martin",
+      "NorfolkDevelopers"
+    ],
+    [
+      "9iU_IE6vnJ8",
+      "Monorepos - How the Pros Scale Huge Software Projects // Turborepo vs Nx",
+      "Fireship"
+    ],
+    [
+      "3havOF8sra4",
+      "An intro to Effect",
+      "Code and Stuff"
+    ],
+    [
+      "m8Icp_Cid5o",
+      "System Design for Beginners Course",
+      "freeCodeCamp.org"
+    ],
+    [
+      "LPZh9BOjkQs",
+      "Large Language Models explained briefly",
+      "3Blue1Brown"
+    ],
+    [
+      "-QVoIxEpFkM",
+      "What is a Context Window? Unlocking LLM Secrets",
+      "IBM Technology"
+    ],
+    [
+      "F8NKVhkZZWI",
+      "What are AI Agents?",
+      "IBM Technology"
+    ],
+    [
+      "tzrwxLNHtRY",
+      "Model Context Protocol Clearly Explained | MCP Beyond the Hype",
+      "codebasics"
+    ],
+    [
+      "kwvA2Cxntuw",
+      "LLMs Can Use Tools, Just Like You and I - LLM Function Calling Explained",
+      "Gary Explains"
+    ],
+    [
+      "T-D1OfcDW1M",
+      "What is Retrieval-Augmented Generation (RAG)?",
+      "IBM Technology"
+    ],
+    [
+      "t9IDoenf-lo",
+      "What is a Vector Database?",
+      "IBM Technology"
+    ],
+    [
+      "UF230UuclZM",
+      "Memory in AI agents",
+      "Google Cloud Tech"
+    ],
+    [
+      "TGNScswE0kU",
+      "Multi-agent systems, concepts & patterns | The Agent Factory Podcast",
+      "Google Cloud Tech"
+    ],
+    [
+      "sIHMOd0awFc",
+      "How Coding Agents Work: A Deep Dive into Opencode",
+      "The Cef Experience"
+    ]
+  ],
+  "variables": [
+    [
+      "W6NZfCO5SIk",
+      "JavaScript Course for Beginners – Your First Step to Web Development",
+      "Programming with Mosh"
+    ],
+    [
+      "PkZNo7MFNFg",
+      "Learn JavaScript - Full Course for Beginners",
+      "freeCodeCamp.org"
+    ],
+    [
+      "1mgLWu69ijU",
+      "Var vs Const vs Let (ES6) - Beau teaches JavaScript",
+      "freeCodeCamp.org"
+    ],
+    [
+      "w4I9rX1ePEg",
+      "JavaScript Tutorial - VARIABLES: Strings, Numbers, and Booleans",
+      "LinkedIn Learning"
+    ],
+    [
+      "IlDN316MMwk",
+      "JavaScript Decimal Math Is Broken 🤯 | Fix Floating Point Errors",
+      "JVL code"
+    ],
+    [
+      "VwaqJy_clnc",
+      "Null vs Undefined - Beau teaches JavaScript",
+      "freeCodeCamp.org"
+    ],
+    [
+      "rrOQCLnWqX8",
+      "JavaScript Data Types Explained in 10 Minutes | PART 5",
+      "ITower"
+    ],
+    [
+      "SCNFVzF75x8",
+      "Passing by reference vs. by value - JavaScript Tutorial",
+      "dcode"
+    ],
+    [
+      "bD-62OMzni0",
+      "What is Scope in JavaScript?",
+      "dcode"
+    ],
+    [
+      "IZVhqixMDZk",
+      "JavaScript Live | Protecting Your TypeScript Application at Runtime with Runtime Type Checking",
+      "Amicus Recruitment"
+    ],
+    [
+      "cuEtnrL9-H0",
+      "Learn Fetch API In 6 Minutes",
+      "Web Dev Simplified"
+    ]
+  ],
+  "bun": [
+    [
+      "M4TufsFlv_o",
+      "Bun in 100 Seconds",
+      "Fireship"
+    ],
+    [
+      "_lXFUagLCAc",
+      "Effective TypeScript: Complete Beginner to Advanced Tutorial",
+      "The Rad Lectures"
+    ],
+    [
+      "jPxAgSGCT6Y",
+      "Bun Setup Guide: The Only Tutorial You Need | Beginner's Guide to Bun #1",
+      "average:dev"
+    ],
+    [
+      "UYz-9UaUp2E",
+      "npm for absolute beginners",
+      "Kevin Powell"
+    ],
+    [
+      "AWeI8TlJuWY",
+      "Understanding Package-lock.Json | Javascript Tutorial",
+      "The Code Creative"
+    ],
+    [
+      "OieL-s65ML8",
+      "Understanding NPM Scripts | NPM - Complete Beginners Guide | Rohan Prasad",
+      "Rohan Prasad"
+    ],
+    [
+      "EoPubc1u5IY",
+      "What is a Type Guard - TypeScript Narrowing #1",
+      "Lucas Paganini"
+    ],
+    [
+      "RWG66gIo7PM",
+      "Typescript Generics | Beginners Tutorial with Examples",
+      "Dave Gray"
+    ],
+    [
+      "cRHQNNcYf6s",
+      "JavaScript ES6 Modules",
+      "Web Dev Simplified"
+    ],
+    [
+      "PTMQ0WU3h1M",
+      "Importing ES Modules for Side Effects",
+      "Steve Griffith - Prof3ssorSt3v3"
+    ],
+    [
+      "9-pSQCEFQ4I",
+      "Reading files with Bun | Bun 1.0 | Bun File I/O | Learn with Pratap | Part #1",
+      "Learn with Pratap"
+    ],
+    [
+      "C_xv7t8rllM",
+      "Quick Guide: JavaScript JSON Parsing & Stringifying in 2 Minutes",
+      "dcode"
+    ],
+    [
+      "78UXhisTyOg",
+      "How To Create And Use Enviroment Variables In Bun JS",
+      "Shiraz Dev | Web Design,  Development & DevOps"
+    ],
+    [
+      "eo-IS8-hcYI",
+      "JavaScript Truthy and Falsy Values - Explained in Detail",
+      "Future Fullstack"
+    ],
+    [
+      "OfjEtmnR-xo",
+      "Build and bundle your Bun code in 5 minutes! | Beginner's Guide to Bun #13",
+      "average:dev"
+    ],
+    [
+      "2FE_RBxVnLg",
+      "What is Smoke Testing? | Smoke Testing Example | Software Testing Tutorial for Beginners |  Edureka",
+      "edureka!"
+    ]
+  ],
+  "project": [
+    [
+      "BMtEOGe-onM",
+      "Every HTTP Status Code Explained in 5 Minutes (Don't Build APIs Until You Understand This)",
+      "Cloud X Berry"
+    ],
+    [
+      "cuEtnrL9-H0",
+      "Learn Fetch API In 6 Minutes",
+      "Web Dev Simplified"
+    ],
+    [
+      "i7TJ3iiFuqU",
+      "Build a blazing fast API with Bun in 8 minutes | Beginner's Guide to Bun #2",
+      "average:dev"
+    ],
+    [
+      "_OStskZtLy0",
+      "Is Bun Ready for Unit Testing?",
+      "JS 2 brain"
+    ],
+    [
+      "inYljYBahJg",
+      "How to Fetch API Data Using useEffect in React | useEffect + Fetch with Async/Await Explained",
+      "ProgrammingKnowledge"
+    ],
+    [
+      "O_MYsAtqRq0",
+      "Create a Local AI Chatbot with JavaScript and Node.js | Ollama",
+      "Codewello"
+    ]
+  ]
+}
